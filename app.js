@@ -30,9 +30,10 @@ const rid = () => Math.random().toString(36).slice(2, 10)
 const pickRandom = (arr) => arr[Math.floor(Math.random() * arr.length)]
 const shuffle = (arr) => { for (let k = arr.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [arr[k], arr[j]] = [arr[j], arr[k]] } return arr }
 
-// 每个标签页一个身份（刷新后保留），用来认回自己的位置
-let cid = ss.get('ow.cid')
-if (!cid) { cid = rid(); ss.set('ow.cid', cid) }
+// 身份存本机：重新打开网站仍能认回自己的位置（本地测试模式按标签区分）
+const idStore = isLocal ? ss : store
+let cid = idStore.get('ow.cid')
+if (!cid) { cid = rid(); idStore.set('ow.cid', cid) }
 let myName = store.get('ow.name') || ''
 // 房主凭证存在本机，关掉网页再打开仍是房主
 let hostKey = store.get('ow.hostKey')
@@ -47,6 +48,14 @@ let kickArm = null, delArm = false, statsNight = ''
 function cleanCode(s) { return (s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12) }
 
 function showJoin() {
+  // 记住上次的名字和身份，刷新或重新打开直接进入
+  const last = store.get('ow.last')
+  if (last === 'watch' || (last === 'play' && myName)) {
+    spectator = last === 'watch'
+    roomCode = cleanCode(params.get('r')) || DEFAULT_ROOM
+    enter()
+    return
+  }
   $('nameIn').value = myName
   $('join').hidden = false
   $('nameIn').focus()
@@ -55,6 +64,7 @@ function showJoin() {
     if (!watch && !name) { toast('先输入游戏 ID 或昵称'); $('nameIn').focus(); return }
     spectator = watch
     if (!watch) { myName = name; store.set('ow.name', name) }
+    store.set('ow.last', watch ? 'watch' : 'play')
     roomCode = cleanCode(params.get('r')) || DEFAULT_ROOM
     $('join').hidden = true
     enter()
@@ -68,8 +78,16 @@ function enter() {
   $('top').hidden = false
   $('app').hidden = false
   $('app').classList.toggle('watching', spectator)
-  $('meTag').innerHTML = spectator ? '👀 围观中 <button class="btn ghost small" id="iJoin"><span>我要加入</span></button>' : `玩家：${esc(myName)}`
-  if (spectator) $('iJoin').onclick = () => location.reload()
+  $('meTag').innerHTML = spectator
+    ? '👀 围观中 <button class="btn ghost small" id="iJoin"><span>我要加入</span></button>'
+    : `玩家：${esc(myName)} <button class="btn ghost small" id="iJoin"><span>换名字 / 围观</span></button>`
+  // 回到首页：先离开自己的位置，再清掉“自动进入”
+  $('iJoin').onclick = () => {
+    const mi = mySlotIdx()
+    if (mi !== undefined) slotStates[mi].set((p) => (p.cid === cid ? {} : p))
+    store.set('ow.last', '')
+    setTimeout(() => location.reload(), 300)
+  }
   $('copylink').onclick = async () => {
     const url = `${location.origin}${location.pathname}${roomCode === DEFAULT_ROOM ? '' : `?r=${roomCode}`}`
     try { await navigator.clipboard.writeText(url); toast('链接已复制，发给朋友') } catch { prompt('复制这个链接', url) }
