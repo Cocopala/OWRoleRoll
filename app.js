@@ -164,7 +164,7 @@ function rollMe(i) {
   if (pool.length > 1 && s.hero) pool = pool.filter((h) => h.id !== s.hero)
   if (!pool.length) { toast('这个职责没有可随机的英雄了'); return }
   const h = pickRandom(pool)
-  slotStates[i].set((p) => (p.cid === cid ? { ...p, hero: h.id } : p))
+  slotStates[i].set((p) => (p.cid === cid ? { ...p, hero: h.id, manual: false } : p))
   setTimeout(() => toast(`随机到：${h.cn}`), SPIN_MS)
 }
 function rollAll() {
@@ -181,7 +181,7 @@ function rollAll() {
       const h = pickRandom(pool)
       taken.add(h.id)
       done++
-      slotStates[i].set((p) => (p.cid === s.cid ? { ...p, hero: h.id } : p))
+      slotStates[i].set((p) => (p.cid === s.cid ? { ...p, hero: h.id, manual: false } : p))
     }
   }
   if (!done && !skipped) toast('还没有人入座')
@@ -340,7 +340,7 @@ function clickHero(hero) {
   if (mi !== undefined && slot(mi).hero === hero.id) { slotStates[mi].set((p) => ({ ...p, hero: undefined })); return }
   const why = blockReason(hero)
   if (why) { toast(why); return }
-  slotStates[mi].set((p) => (p.cid === cid ? { ...p, hero: hero.id } : p))
+  slotStates[mi].set((p) => (p.cid === cid ? { ...p, hero: hero.id, manual: true } : p))
 }
 function setCfg(patch) { cfgState.set((p) => ({ ...DEFAULT_CFG, ...p, ...patch })) }
 
@@ -398,6 +398,15 @@ function bindBar() {
   }
 }
 
+/* ---------- 职责图标（自绘） ---------- */
+const ICON = {
+  tank: '<path d="M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5l-8-3z"/>',
+  damage: '<rect x="4" y="8" width="4" height="13" rx="1"/><rect x="10" y="3" width="4" height="18" rx="1"/><rect x="16" y="8" width="4" height="13" rx="1"/>',
+  support: '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>',
+  any: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="8.5" cy="8.5" r="1.8"/><circle cx="15.5" cy="15.5" r="1.8"/><circle cx="12" cy="12" r="1.8"/>',
+}
+const roleIcon = (rk) => `<svg class="ri" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${ICON[rk || 'any']}</svg>`
+
 /* ---------- 渲染 ---------- */
 let timer = 0
 function render() { if (!timer) timer = setTimeout(() => { timer = 0; draw() }, 16) }
@@ -446,11 +455,12 @@ function draw() {
 
   $('heroes').innerHTML = Object.entries(ROLES).map(([rk, r]) => {
     const list = HEROES.filter((h) => h.role === rk)
-    return `<div class="rolecol r-${rk}"><h3>${r.cn} <small>${r.en} · ${list.length}</small></h3><div class="grid">${list.map((h) => {
+    return `<div class="rolecol r-${rk}"><h3>${roleIcon(rk)}${r.cn} <small>${r.en} · ${list.length}</small></h3><div class="grid">${list.map((h) => {
       const banned = isBanned(h.id)
       const isMine = mi !== undefined && !spinning(mi) && slot(mi).hero === h.id
       const dim = !voting && !isMine && !banned && mi !== undefined && !!blockReason(h)
-      const who = (pickedBy[h.id] || []).map((p) => `<span class="who ${m.teams === 2 ? (p.team ? 'b' : 'a') : ''}">${esc(p.name)}</span>`).join('')
+      // 固定留一行显示选了这个英雄的人
+      const who = `<span class="whos">${(pickedBy[h.id] || []).map((p) => `<span class="who ${m.teams === 2 ? (p.team ? 'b' : 'a') : ''}">${esc(p.name)}</span>`).join('<i>·</i>')}</span>`
       const vc = counts[h.id] ? `<span class="votes">${counts[h.id]}</span>` : ''
       return `<button class="hero r-${rk}${banned ? ' banned' : ''}${isMine ? ' mine' : ''}${dim ? ' dim' : ''}${mine.includes(h.id) ? ' myvote' : ''}" data-hero="${esc(h.id)}" title="${esc(h.cn)} · ${esc(h.en)}">${img(h)}<span class="cn">${esc(h.cn)}</span>${who}${vc}</button>`
     }).join('')}</div></div>`
@@ -489,7 +499,7 @@ function detectSpins(idx) {
     const s = slot(i)
     if (!s.cid) { delete lastHero[i]; delete spins[i]; continue }
     const cur = s.hero || ''
-    if (cur && lastHero[i] !== undefined && lastHero[i] !== cur) {
+    if (cur && !s.manual && lastHero[i] !== undefined && lastHero[i] !== cur) { // 手动点选不滚动
       const role = HERO_BY_ID[cur]?.role
       const pool = shuffle(HEROES.filter((h) => h.role === role && h.id !== cur && !isBanned(h.id)))
       spins[i] = { start: now, pool }
@@ -524,8 +534,8 @@ function slotHtml(i, m, online) {
   const pick = h ? `<div class="pickrow r-${h.role}">${img(h, 'big')}<div class="pick" style="color:var(--c)">${esc(h.cn)}${h.cn !== h.en ? `<small>${esc(h.en)}</small>` : ''}</div></div>` : `<div class="pickrow"><div class="ph big">?</div><div class="pick none">${me ? '点“🎲 随机”或上方英雄' : '未选英雄'}</div></div>`
   const opts = [...(m.roleLock ? [] : [['', { cn: '任意' }]]), ...Object.entries(ROLES)]
   const roles = me
-    ? `<div class="roles">${opts.map(([rk, r]) => `<button class="${rk ? 'r-' + rk : ''}${(s.role || '') === rk ? ' on' : ''}" data-act="role" data-role="${rk}" data-i="${i}">${r.cn}</button>`).join('')}</div>`
-    : s.role ? `<div class="roletag r-${s.role}">${ROLES[s.role].cn}</div>` : `<div class="roletag" style="color:var(--muted)">${m.roleLock ? '职责未定' : '任意职责'}</div>`
+    ? `<div class="roles">${opts.map(([rk, r]) => `<button class="${rk ? 'r-' + rk : ''}${(s.role || '') === rk ? ' on' : ''}" data-act="role" data-role="${rk}" data-i="${i}" title="${r.cn}">${roleIcon(rk)}</button>`).join('')}</div>`
+    : s.role ? `<div class="roletag r-${s.role}">${roleIcon(s.role)}${ROLES[s.role].cn}</div>` : `<div class="roletag" style="color:var(--muted)">${m.roleLock ? '职责未定' : `${roleIcon('')}任意`}</div>`
   const acts = spectator ? '' : me
     ? `<button class="btn primary small" data-act="roll" data-i="${i}"><span>🎲 随机</span></button><button class="btn ghost small" data-act="leave" data-i="${i}"><span>离开</span></button>`
     : `<button class="btn ghost small" data-act="kick" data-i="${i}"><span>${kickArm === i ? '确认踢出？' : '踢出'}</span></button>`
