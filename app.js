@@ -432,7 +432,7 @@ function draw() {
     bannerHtml = `🗳 禁选投票中：每人点 ${c.banCount} 个想禁的英雄（${spectator ? '围观不能投票' : `你已投 ${mine.length}/${c.banCount}`}），已有 ${voters} 人投票。${spectator ? '' : '<button class="btn primary small" data-act="endVote"><span>结束投票</span></button><button class="btn ghost small" data-act="cancelVote"><span>取消</span></button>'}`
   } else if (c.bans.length) {
     bannerHtml = `⛔ 本局禁用：${c.bans.map((b) => esc(HERO_BY_ID[b]?.cn || b)).join('、')}　随机会自动跳过。${spectator ? '' : '<button class="btn ghost small" data-act="clearBans"><span>解除禁用</span></button>'}`
-  } else if (!spectator && mi === undefined) bannerHtml = '先在下方点“认领”占一个位置。'
+  } else if (!spectator && mi === undefined) bannerHtml = '点任意空位上的“认领”占一个位置。'
   else if (!spectator && m.roleLock && !slot(mi).role) bannerHtml = '进游戏确定职责后，在你的位置上点职责，再点“🎲 随机”。'
   banner.hidden = !bannerHtml
   banner.innerHTML = bannerHtml

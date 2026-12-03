@@ -1,6 +1,6 @@
 // 英雄名单与头像（2026 第 5 赛季，共 54 名）
 // 数据来自群友 CAPABARA 的 RollW（https://github.com/Ayay6/RollW），其数据源为 OverFast API，同步于 2026-12-03。
-// 头像直接引用暴雪官方 CDN，不做转存。2026 新英雄暂无简中官方名，用繁中名转简体。
+// 头像直接引用暴雪官方 CDN，不做转存。2026 新英雄中文名由 Sean 按国服叫法校对（Shion 待定）。
 // 新英雄上线：加一行 [英文名, 中文名, 职责, 头像文件名]。
 export const ROLES = {
   tank: { cn: '重装', en: 'Tank' },
@@ -12,7 +12,7 @@ const CDN = 'https://d15f34w2p8l1cc.cloudfront.net/overwatch/'
 const LIST = [
   ['D.Mon', 'D.Mon', 'tank', 'a46c60b8562fdbd0b8308396d0808f7606fba208bc67cccf3f82fe56d2c73b9d.png'],
   ['D.Va', 'D.Va', 'tank', 'df5a5532862d9292634fb3dc0e51a4705aa601de65e5e815513ccc663d84de56.png'],
-  ['Domina', '多米娜', 'tank', '1161c112292c56c052c0ae711792fcde06e3251b98bc9709e582dd7585b5dcd6.png'],
+  ['Domina', '金驭', 'tank', '1161c112292c56c052c0ae711792fcde06e3251b98bc9709e582dd7585b5dcd6.png'],
   ['Doomfist', '末日铁拳', 'tank', 'ff5c54f43ad253c7faeda9c4ed31d42582ea6b19205d197866f3dd0c0aa14c16.png'],
   ['Hazard', '骇灾', 'tank', 'ca48b96dbae6ea7f58ce8a5e73513c8c62b1685bdbf258020fb78bb21a008b5f.png'],
   ['Junker Queen', '渣客女王', 'tank', '06eeecb359f311f43a8f5121d4f9f3a93c565d70b30e94ef543c05596c9a39dc.png'],
@@ -30,7 +30,7 @@ const LIST = [
   ['Bastion', '堡垒', 'damage', '4ede795c2a681aaccfa72d0c901cba0cb8a2c292fd6a97b2ba9faed161c2d184.png'],
   ['Cassidy', '卡西迪', 'damage', '9240cd64cc8ef58df9acbf55204ab1b5d8578f743fda5931f0dbccbd75ab841b.png'],
   ['Echo', '回声', 'damage', 'd4f2d5b0c2b7e82d61353186c5f23152ccba9d3569b50839aa580dca3e9114ba.png'],
-  ['Emre', '伊默', 'damage', 'c51e2f698138861c0e3b6cfab3c3ca9d67fd709be175e7c397aa6f2649712a30.png'],
+  ['Emre', '埃姆雷', 'damage', 'c51e2f698138861c0e3b6cfab3c3ca9d67fd709be175e7c397aa6f2649712a30.png'],
   ['Freja', '弗蕾娅', 'damage', '811963897c352d9f178bec882d94bd0281074feee7c429c5145b6b8ea8ebe862.png'],
   ['Genji', '源氏', 'damage', '156b12c20b1aea872c1eeb5bb37a7de1047b2ab30ecefd0663a8925badde1ea8.png'],
   ['Hanzo', '半藏', 'damage', '78b61c3e806fb26b02b8980fba62189155074fc15bd865b0883268e546030be5.png'],
@@ -38,14 +38,14 @@ const LIST = [
   ['Mei', '美', 'damage', '4a55ced3bd597fb08e0fde9dc007f8543ac616ba98ca3db9b0e4d871a8ae17f8.png'],
   ['Pharah', '法老之鹰', 'damage', '60ac2d5de4a6d34644d8872233da402f1436c87f804bb11a21661bb30bf4a51f.png'],
   ['Reaper', '死神', 'damage', 'dc6ff07ac790c00dc95a40882449617bb6e0e38906b353a630cffe0c815270a9.png'],
-  ['Shion', '死怨', 'damage', '070481cf871590a2b45a51d1335f9fe3d65eb4e4d361ecdd998b34fae2ed65d5.png'],
-  ['Sierra', '席艾拉', 'damage', '4bfd3d8b95844231115cb5bf4db03344c71bc3e865189c52403b2dc51438e63a.png'],
+  ['Shion', '', 'damage', '070481cf871590a2b45a51d1335f9fe3d65eb4e4d361ecdd998b34fae2ed65d5.png'],
+  ['Sierra', '西拉', 'damage', '4bfd3d8b95844231115cb5bf4db03344c71bc3e865189c52403b2dc51438e63a.png'],
   ['Sojourn', '索杰恩', 'damage', '82b8c1b8765dcb9a0ba16e343c3516bf324c771ac81e9878473280216e70a889.png'],
   ['Soldier: 76', '士兵：76', 'damage', 'c93b5f0a528c40473188f77cc2a267aee7d5b6cf5c9e104105d634b4388674e2.png'],
   ['Symmetra', '秩序之光', 'damage', 'ebec57e8bd68b3d4383edfeb34f8f52dd0b94a6467d594c2fee722e8a97c32aa.png'],
   ['Torbjörn', '托比昂', 'damage', 'ce17118cedc29b0d2ac1e059666bed36b9531c85079b0b894bb402d12c917ba9.png'],
   ['Tracer', '猎空', 'damage', '4504f6f15cb3feaa92ecd38e01dcf751cb5abdac2e0bb52d0555727e53277502.png'],
-  ['Vendetta', '宿怨', 'damage', 'cf8ffb52b6f315546d5e94e9d6defad5a2c570798776956de23f47536f9529da.png'],
+  ['Vendetta', '死怨', 'damage', 'cf8ffb52b6f315546d5e94e9d6defad5a2c570798776956de23f47536f9529da.png'],
   ['Venture', '探奇', 'damage', 'dcab9123f5f55df22e54d4e797de43c71b917e0149dd059a7fd6136f48464cd0.png'],
   ['Widowmaker', '黑百合', 'damage', '6e4702b45f196aaf51555cf57327322721f45458b17f5f0643ed008a88378259.png'],
   ['Ana', '安娜', 'support', '985b06beae46b7ba3ca87d1512d0fc62ca7f206ceca58ef16fc44d43a1cc84ed.png'],
@@ -53,7 +53,7 @@ const LIST = [
   ['Brigitte', '布丽吉塔', 'support', '795fba91376d87d441a7f359ae12a3175dfa95825ccc4414cc6b95b129fc4cb0.png'],
   ['Doctrine', '血律', 'support', '2492a15c575c12314907d0d77501ec337b4d56796bc7f03e5dfb50d415612bae.png'],
   ['Illari', '伊拉锐', 'support', 'ce42d1455e03e79f321345fea84b27a8918b5db8bd7ab9b2ca9e569606ede9e4.png'],
-  ['Jetpack Cat', '火箭猫', 'support', '03a184cd0de27091e0099ac22635ad9615a8f6997881a5c25cc5f2444764f729.png'],
+  ['Jetpack Cat', '飞天猫', 'support', '03a184cd0de27091e0099ac22635ad9615a8f6997881a5c25cc5f2444764f729.png'],
   ['Juno', '朱诺', 'support', 'c0167d251e57b0aa2b1e16c37d87f0e7c77263db9dd0503d77b5f2589bf3e4a0.png'],
   ['Kiriko', '雾子', 'support', '408603fe037e8576078eaac5eab2fb251489ced4003b11f5f522776d43d0b83d.png'],
   ['Lifeweaver', '生命之梭', 'support', '3376515cebed0904012e67e956f6d1b9c12e03da642845eeaf787b7e4c7b339d.png'],
