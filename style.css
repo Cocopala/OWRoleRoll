@@ -248,14 +248,10 @@ div.ph.big { display: grid; place-items: center; color: var(--muted); font-weigh
   0% { transform: scale(.94); opacity: .2; filter: brightness(1); animation-timing-function: cubic-bezier(.3,0,.6,1); }
   12% { opacity: 1; }
   75% { transform: scale(1.6); filter: brightness(1.25) drop-shadow(0 0 10px #59c8ff); animation-timing-function: cubic-bezier(.7,0,1,1); }
-  88% { transform: scale(.86); filter: brightness(1.5) drop-shadow(0 0 8px #59c8ff); }
+  82% { filter: brightness(1.4) blur(1.5px) drop-shadow(0 0 14px #59c8ff); }
+  88% { transform: scale(.86); filter: brightness(1.3) drop-shadow(0 0 8px #59c8ff); }
   100% { transform: scale(1); filter: none; }
 }
-.ghosts { position: absolute; left: 50%; top: 0; width: 64px; height: 64px; margin-left: -32px; pointer-events: none; z-index: 4; }
-.ghosts .ph.big { position: absolute; inset: 0; opacity: 0; animation: ghost .5s .6s ease-out both; }
-.ghosts .ph.big:nth-child(2) { animation-delay: .64s; }
-.ghosts .ph.big:nth-child(3) { animation-delay: .68s; }
-@keyframes ghost { 0% { opacity: .55; transform: scale(1.6); filter: brightness(1.6) saturate(1.4); } 100% { opacity: 0; transform: scale(1.05); } }
 /* 落定之后：一道蓝白辉光斜扫过头像 */
 .slot.flash .pickrow > .ph.big::after { content: ""; position: absolute; inset: -20%; z-index: 3; pointer-events: none;
   background: linear-gradient(115deg, transparent 35%, rgba(160,225,255,.55) 45%, rgba(255,255,255,.95) 50%, rgba(160,225,255,.55) 55%, transparent 65%);

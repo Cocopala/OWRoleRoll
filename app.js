@@ -553,8 +553,7 @@ function tickSpins() {
     const el = document.getElementById(`seat-${i}`); if (el) el.outerHTML = slotHtml(i, mode(), onlineCids())
   }
 }
-// 落定特效：残影（辉光扫过在 CSS 里）
-const landFx = (h) => `<span class="ghosts">${img(h, 'big')}${img(h, 'big')}${img(h, 'big')}</span>`
+// 落定特效全在 CSS：慢放大 → 快缩回（动感模糊代替残影）→ 辉光扫过
 
 // 头像（暴雪官方 CDN），加载失败时显示首字
 const img = (h, cls = '') => h.img ? `<span class="ph ${cls}"><img src="${h.img}" alt=""${cls ? '' : ' loading="lazy"'} referrerpolicy="no-referrer" onerror="this.remove()"><em>${esc(h.cn.slice(0, 1))}</em></span>` : `<span class="ph ${cls}"><em>${esc(h.cn.slice(0, 1))}</em></span>`
@@ -567,7 +566,7 @@ function slotHtml(i, m, online) {
   const spin = spinning(i)
   const h = spin ? spinFrame(i) : s.hero && HERO_BY_ID[s.hero]
   const flash = !spin && spins[i]?.landed
-  const pick = h ? `<div class="pickrow r-${h.role}${spin && spinSoft(i) ? ' soft' : ''}">${img(h, 'big')}${flash ? landFx(h) : ''}<div class="pick" style="color:var(--c)">${esc(h.cn)}<small>${h.cn !== h.en ? esc(h.en) : '&nbsp;'}</small></div></div>` : `<div class="pickrow"><div class="ph big">?</div><div class="pick none">${me ? '点“🎲 随机”或上方英雄' : '未选英雄'}</div></div>`
+  const pick = h ? `<div class="pickrow r-${h.role}${spin && spinSoft(i) ? ' soft' : ''}">${img(h, 'big')}<div class="pick" style="color:var(--c)">${esc(h.cn)}<small>${h.cn !== h.en ? esc(h.en) : '&nbsp;'}</small></div></div>` : `<div class="pickrow"><div class="ph big">?</div><div class="pick none">${me ? '点“🎲 随机”或上方英雄' : '未选英雄'}</div></div>`
   const roles = me
     ? `<div class="roles">${opts.map(([rk, r]) => `<button class="${rk ? 'r-' + rk : ''}${(s.role || '') === rk ? ' on' : ''}" data-act="role" data-role="${rk}" data-i="${i}" title="${r.cn}">${roleIcon(rk)}</button>`).join('')}</div>`
     : s.role ? `<div class="roletag r-${s.role}">${roleIcon(s.role)}${ROLES[s.role].cn}</div>` : `<div class="roletag" style="color:var(--muted)">${m.roleLock ? '职责未定' : `${roleIcon('')}任意`}</div>`
