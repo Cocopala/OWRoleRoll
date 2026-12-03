@@ -527,7 +527,7 @@ const img = (h, cls = '') => h.img ? `<span class="ph ${cls}"><img src="${h.img}
 
 function slotHtml(i, m, online) {
   const s = slot(i)
-  if (!s.cid) { return `<div class="slot"><div class="pick none">空位</div><div class="acts">${spectator ? '' : `<button class="btn primary small" data-act="claim" data-i="${i}"><span>认领</span></button>`}</div></div>` }
+  if (!s.cid) { return `<div class="seat"><div class="slot"><div class="pickrow"><div class="ph big">+</div></div><div class="pick none">空位</div><div class="acts">${spectator ? '' : `<button class="btn primary small" data-act="claim" data-i="${i}"><span>认领</span></button>`}</div></div><div class="seatname"></div></div>` }
   const me = s.cid === cid && !spectator
   const spin = spinning(i)
   const h = spin ? spinFrame(i) : s.hero && HERO_BY_ID[s.hero]
@@ -540,7 +540,8 @@ function slotHtml(i, m, online) {
     ? `<button class="btn primary small" data-act="roll" data-i="${i}"><span>🎲 随机</span></button><button class="btn ghost small" data-act="leave" data-i="${i}"><span>离开</span></button>`
     : `<button class="btn ghost small" data-act="kick" data-i="${i}"><span>${kickArm === i ? '确认踢出？' : '踢出'}</span></button>`
   const flash = !spin && spins[i] && spins[i].done === 1
-  return `<div class="slot taken${me ? ' me' : ''}${spin ? ' spinning' : ''}${flash ? ' flash' : ''}">${pick}<div class="name"><span class="dot${online.has(s.cid) ? ' on' : ''}"></span><span>${esc(s.name)}${me ? '（我）' : ''}</span></div>${roles}<div class="acts">${acts}</div></div>`
+  // 名字放在框外正下方
+  return `<div class="seat"><div class="slot taken${me ? ' me' : ''}${spin ? ' spinning' : ''}${flash ? ' flash' : ''}">${pick}${roles}<div class="acts">${acts}</div></div><div class="seatname${me ? ' me' : ''}"><span class="dot${online.has(s.cid) ? ' on' : ''}"></span><span>${esc(s.name)}${me ? '（我）' : ''}</span></div></div>`
 }
 
 let toastT

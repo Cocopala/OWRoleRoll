@@ -122,7 +122,7 @@ button { font: inherit; color: inherit; }
 .team.a h2 { color: var(--teamA); }
 .team.b h2 { color: var(--teamB); }
 .slots { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
-.slots .slot { width: 172px; }
+.slots .seat { width: 172px; display: flex; flex-direction: column; gap: 6px; }
 .slot { border: 2px dashed var(--line); border-radius: 6px; padding: 10px; min-height: 132px; display: flex; flex-direction: column; gap: 6px; background: var(--panel2); }
 .slot.taken { border-style: solid; background: #fff; }
 .slot.me { border-color: var(--accent); box-shadow: 0 0 0 3px #f99e1a33; }
@@ -170,7 +170,7 @@ button { font: inherit; color: inherit; }
 }
 @media (max-width: 480px) {
   .grid .hero { width: 64px; }
-  .slots .slot { width: calc(50% - 5px); }
+  .slots .seat { width: calc(50% - 5px); }
   .logo { font-size: 34px; }
   .barrow { grid-template-columns: 90px 1fr 28px; }
 }
@@ -218,3 +218,14 @@ div.ph.big { display: grid; place-items: center; color: var(--muted); font-weigh
 .rolecol h3 .ri { width: 18px; height: 18px; align-self: center; }
 .slot .roletag { display: inline-flex; align-items: center; gap: 4px; }
 .slot .roletag .ri { width: 15px; height: 15px; }
+
+/* 位置卡：内容居中，名字在框外正下方 */
+.slot { align-items: center; text-align: center; flex: 1; }
+.slot .pickrow { flex-direction: column; gap: 4px; justify-content: center; }
+.slot .pick { text-align: center; }
+.slot .roles, .slot .acts { justify-content: center; }
+.slot .acts { margin-top: auto; }
+.slot:not(.taken) .ph.big { color: #b8c2d1; font-weight: 400; }
+.seatname { height: 22px; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 800; color: var(--navy); overflow: hidden; }
+.seatname span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seatname.me { color: var(--accent-d); }
