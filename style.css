@@ -143,7 +143,7 @@ button { font: inherit; color: inherit; }
 .lobby { margin-top: 12px; color: var(--muted); font-size: 12px; }
 
 /* 统计 */
-.modal { position: fixed; inset: 0; background: rgba(29,42,63,.45); z-index: 30; display: flex; align-items: flex-start; justify-content: center; padding: 40px 16px; overflow: auto; }
+.modal { position: fixed; inset: 0; background: rgba(29,42,63,.45); z-index: 50; display: flex; align-items: flex-start; justify-content: center; padding: 40px 16px; overflow: auto; }
 .sheet { background: #fff; border-radius: 8px; width: min(860px, 100%); padding: 16px 18px 20px; box-shadow: 0 10px 40px rgba(0,0,0,.25); border-top: 5px solid var(--accent); }
 .sheethead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 .sheethead h2 { margin: 0; font-family: var(--head); font-style: italic; font-size: 26px; color: var(--navy); }
@@ -313,3 +313,17 @@ div.ph.big { display: grid; place-items: center; color: var(--muted); font-weigh
 .actions > .btn, .actions > .seg { height: 36px; box-sizing: border-box; }
 .btn.primary { box-shadow: inset 0 -2px 0 var(--accent-d); }
 .slot .btn.locked { opacity: .45; filter: grayscale(.7); }
+
+/* 统计：英雄用头像 */
+.stats .hv { display: inline-block; width: 30px; height: 30px; vertical-align: middle; border-radius: 4px; overflow: hidden; box-shadow: 0 0 0 2px var(--c, var(--line)); background: #e9eef5; }
+.stats .hv .ph { width: 100%; height: 100%; }
+.stats .hv .ph em { font-size: 13px; }
+.stats .hv.lg { width: 44px; height: 44px; }
+.stats .kpi .hv.lg { display: block; margin-bottom: 4px; }
+.stats td .hv + .hv { margin-left: 8px; }
+.hvn { display: inline-flex; align-items: center; gap: 3px; margin-right: 12px; }
+.hvn small { color: var(--muted); font-weight: 700; }
+.barrow.hb { grid-template-columns: 30px 1fr 32px; }
+.lineup { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.lu { display: inline-flex; align-items: center; gap: 6px; min-width: 120px; font-weight: 600; }
+.stats td { vertical-align: middle; }

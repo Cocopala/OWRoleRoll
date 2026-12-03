@@ -282,6 +282,8 @@ function drawStats() {
     heroCount[p.h] = (heroCount[p.h] || 0) + 1
   }
   const hn = (id) => esc(HERO_BY_ID[id]?.cn || id)
+  // 统计里英雄只用头像（悬停显示名字），方便对齐
+  const hv = (id, cls = '') => { const h = HERO_BY_ID[id]; return h ? `<span class="hv r-${h.role} ${cls}" title="${esc(h.cn)}">${img(h)}</span>` : `<span class="hv ${cls}" title="${esc(id)}"></span>` }
   const topHeroes = Object.entries(heroCount).sort((a, b) => b[1] - a[1])
   const maxH = topHeroes[0]?.[1] || 1
   const plist = Object.values(players).sort((a, b) => b.games - a.games)
@@ -290,17 +292,17 @@ function drawStats() {
       <div class="kpi"><b>${rounds.length}</b><span>局（${fmt(rounds[0].t)} 起）</span></div>
       <div class="kpi"><b>${plist.length}</b><span>位玩家</span></div>
       <div class="kpi"><b>${topHeroes.length}</b><span>个不同英雄</span></div>
-      <div class="kpi"><b>${hn(topHeroes[0][0])}</b><span>出场最多（${topHeroes[0][1]} 次）</span></div>
+      <div class="kpi">${hv(topHeroes[0][0], 'lg')}<span>出场最多（${topHeroes[0][1]} 次）</span></div>
     </div>
     <h3>每个人</h3>
     <table><tr><th>玩家</th><th>局数</th><th>职责</th><th>最常用</th></tr>
-    ${plist.map((p) => `<tr><td><b>${esc(p.n)}</b></td><td>${p.games}</td><td>${Object.entries(ROLES).filter(([k]) => p.roles[k]).map(([k, r]) => `<span class="r-${k}" style="color:var(--c);font-weight:700">${r.cn} ${p.roles[k]}</span>`).join(' · ')}</td><td>${Object.entries(p.heroes).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([h, n]) => `${hn(h)} ×${n}`).join('、')}</td></tr>`).join('')}
+    ${plist.map((p) => `<tr><td><b>${esc(p.n)}</b></td><td>${p.games}</td><td>${Object.entries(ROLES).filter(([k]) => p.roles[k]).map(([k, r]) => `<span class="r-${k}" style="color:var(--c);font-weight:700">${r.cn} ${p.roles[k]}</span>`).join(' · ')}</td><td>${Object.entries(p.heroes).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([h, n]) => `<span class="hvn">${hv(h)}<small>×${n}</small></span>`).join('')}</td></tr>`).join('')}
     </table>
     <h3>英雄出场 Top 10</h3>
-    <div class="bars">${topHeroes.slice(0, 10).map(([h, n]) => `<div class="barrow r-${HERO_BY_ID[h]?.role || 'damage'}"><span>${hn(h)}</span><i style="width:${(n / maxH) * 100}%"></i><b>${n}</b></div>`).join('')}</div>
+    <div class="bars">${topHeroes.slice(0, 10).map(([h, n]) => `<div class="barrow hb r-${HERO_BY_ID[h]?.role || 'damage'}">${hv(h)}<i style="width:${(n / maxH) * 100}%"></i><b>${n}</b></div>`).join('')}</div>
     <h3>每局记录</h3>
     <table><tr><th>时间</th><th>模式</th><th>禁用</th><th>阵容</th></tr>
-    ${rounds.slice().reverse().map((r) => `<tr><td>${fmt(r.t)}</td><td>${esc(MODES[r.m]?.label || r.m)}</td><td>${(r.b || []).map(hn).join('、') || '—'}</td><td>${r.p.map((p) => `<span style="color:${MODES[r.m]?.teams === 2 ? (p.t ? 'var(--teamB)' : 'var(--teamA)') : 'inherit'}">${esc(p.n)}</span>：${hn(p.h)}`).join('；')}</td></tr>`).join('')}
+    ${rounds.slice().reverse().map((r) => `<tr><td>${fmt(r.t)}</td><td>${esc(MODES[r.m]?.label || r.m)}</td><td>${(r.b || []).map((b) => hv(b)).join('') || '—'}</td><td><div class="lineup">${r.p.map((p) => `<span class="lu">${hv(p.h)}<span style="color:${MODES[r.m]?.teams === 2 ? (p.t ? 'var(--teamB)' : 'var(--teamA)') : 'inherit'}">${esc(p.n)}</span></span>`).join('')}</div></td></tr>`).join('')}
     </table>
     ${spectator ? '' : `<p style="margin-top:16px"><button class="btn ghost small" id="delNight"><span>${delArm ? '再点一次确认删除' : `删除 ${nightLabel(statsNight)} 的记录`}</span></button></p>`}
   </div>`
@@ -495,25 +497,48 @@ function draw() {
   $('lobby').innerHTML = [idle.length ? `未入座：${idle.join('、')}` : '', watchers ? `👀 围观 ${watchers} 人` : ''].filter(Boolean).join('　')
 }
 
+// 只替换内容真的变了的位置：节点一旦被移出再放回，CSS 动画就会重播，
+// 所以别人上线、选职责等引起的重画不能碰正在播特效的卡片
+const seatCache = {}
+let teamsSig = ''
 function drawTeams() {
   const m = mode(), online = onlineCids()
   const teams = $('teams')
   teams.classList.toggle('two', m.teams === 2)
-  let html = ''
+  const seats = {}
+  let html = '', sig = ''
   for (let t = 0; t < m.teams; t++) {
     const title = m.teams === 2 ? (t ? '红队' : '蓝队') : `${m.label}<small>${m.roleLock ? '职责锁定 · 1 重装 / 2 输出 / 2 支援' : '不锁职责'}</small>`
+    sig += title + m.size
     html += `<div class="team ${m.teams === 2 ? (t ? 'b' : 'a') : ''}"><h2>${title}</h2><div class="slots">`
-    for (let p = 0; p < m.size; p++) html += slotHtml(t * 6 + p, m, online)
+    for (let p = 0; p < m.size; p++) { const i = t * 6 + p; seats[i] = slotHtml(i, m, online); html += seats[i] }
     html += '</div></div>'
   }
-  // 正在滚动/落定特效中的位置：内容没变就沿用旧节点，别人的操作或上下线引起的重画不会让动画重播、跳动
-  const keep = {}
-  for (const i of Object.keys(spins)) { const el = document.getElementById(`seat-${i}`); if (el) keep[i] = el }
-  teams.innerHTML = html
-  for (const [i, old] of Object.entries(keep)) {
-    const now = document.getElementById(`seat-${i}`)
-    if (now && now.dataset.k === old.dataset.k) now.replaceWith(old)
+  if (sig !== teamsSig || !teams.firstChild) {
+    teamsSig = sig
+    teams.innerHTML = html
+    for (const k of Object.keys(seatCache)) delete seatCache[k]
+    Object.assign(seatCache, seats)
+    return
   }
+  for (const [i, h] of Object.entries(seats)) {
+    if (seatCache[i] === h) continue
+    const el = document.getElementById(`seat-${i}`)
+    seatCache[i] = h
+    if (!el) continue
+    if (!patchSeat(el, h)) el.outerHTML = h
+  }
+}
+// 头像和卡片样式没变时，只换职责/按钮/名字这些部分，头像动画不受影响
+function patchSeat(el, h) {
+  const tpl = document.createElement('template'); tpl.innerHTML = h
+  const nu = tpl.content.firstElementChild
+  const os = el.querySelector('.slot'), ns = nu.querySelector('.slot')
+  if (!os || !ns || os.className !== ns.className || os.children.length !== ns.children.length) return false
+  if (os.firstElementChild.outerHTML !== ns.firstElementChild.outerHTML) return false
+  for (let k = os.children.length - 1; k >= 1; k--) if (os.children[k].outerHTML !== ns.children[k].outerHTML) os.children[k].replaceWith(ns.children[k])
+  el.querySelector('.seatname').replaceWith(nu.querySelector('.seatname'))
+  return true
 }
 
 /* ---------- 随机滚动动画：所有人看到的位置都先滚动再停 ---------- */
@@ -565,7 +590,7 @@ function tickSpins() {
     const f = spinIdx(i).f
     if (spins[i].f === f) continue // 画面没换就不重画，淡入动画才不会被打断
     spins[i].f = f
-    const el = document.getElementById(`seat-${i}`); if (el) el.outerHTML = slotHtml(i, mode(), onlineCids())
+    const el = document.getElementById(`seat-${i}`); if (el) el.outerHTML = seatCache[i] = slotHtml(i, mode(), onlineCids())
   }
 }
 // 落定特效全在 CSS：慢放大 → 快缩回（动感模糊代替残影）→ 辉光扫过
@@ -589,8 +614,7 @@ function slotHtml(i, m, online) {
     ? `<button class="btn primary small${s.rolled && rerollsLeft(s) <= 0 ? ' locked' : ''}" data-act="roll" data-i="${i}" title="每局最多重 roll ${MAX_REROLL} 次"><span>🎲 ${s.rolled ? `重roll ${rerollsLeft(s)}` : '随机'}</span></button><button class="btn ghost small" data-act="leave" data-i="${i}"><span>离开</span></button>`
     : isHost() ? `<button class="btn ghost small" data-act="kick" data-i="${i}"><span>${kickArm === i ? '确认踢出？' : '踢出'}</span></button>` : ''
   // 名字放在框外正下方
-  const k = [s.cid, s.hero, s.role, s.rerolls, online.has(s.cid), kickArm === i, isHost(), spin ? 's' + spinIdx(i).f : flash ? 'f' : ''].join('|')
-  return `<div class="seat" id="seat-${i}" data-k="${esc(k)}"><div class="slot taken${me ? ' me' : ''}${spin ? ' spinning' : ''}${flash ? ' flash' : ''}">${pick}${roles}<div class="acts">${acts}</div></div><div class="seatname${me ? ' me' : ''}"><span class="dot${online.has(s.cid) ? ' on' : ''}"></span><span>${esc(s.name)}${me ? '（我）' : ''}</span></div></div>`
+  return `<div class="seat" id="seat-${i}"><div class="slot taken${me ? ' me' : ''}${spin ? ' spinning' : ''}${flash ? ' flash' : ''}">${pick}${roles}<div class="acts">${acts}</div></div><div class="seatname${me ? ' me' : ''}"><span class="dot${online.has(s.cid) ? ' on' : ''}"></span><span>${esc(s.name)}${me ? '（我）' : ''}</span></div></div>`
 }
 
 let toastT
