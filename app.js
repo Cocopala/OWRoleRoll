@@ -43,7 +43,7 @@ let roomCode = ''
 let room, cfgState, slotStates, presence, votes, hist, rrState
 let kickArm = null, delArm = false, statsNight = ''
 // 版本号：每次上线改一下，左下角淡淡显示，方便看出谁还在用旧版
-const VERSION = 'v1.0.0'
+const VERSION = 'v1.0.1'
 const joinedAt = Date.now() // 本次进房时间，用来判断同名时谁先来
 
 /* ---------- 首页 ---------- */
@@ -358,6 +358,9 @@ function kick(i) {
   kickArm = null
   slotStates[i].set({})
 }
+// 职责锁定模式下，同队这个职责已经被别人占满
+const roleFull = (i, role) => !!role && mode().roleLock && (slot(i).role || '') !== role &&
+  activeIdx().filter((j) => j !== i && teamOf(j) === teamOf(i) && slot(j).role === role).length >= ROLE_CAP[role]
 function setRole(i, role) {
   if (outOfRolls(cid) && slot(i).hero && role !== (slot(i).role || '')) { toast(`本局已重 roll ${MAX_REROLL} 次，不能再换职责，等房主全队随机`); return }
   if (mode().roleLock && role) {
@@ -641,7 +644,7 @@ function slotHtml(i, m, online) {
   const flash = !spin && spins[i]?.landed
   const pick = h ? `<div class="pickrow r-${h.role}${spin && spinSoft(i) ? ' soft' : ''}">${img(h, 'big')}<div class="pick" style="color:var(--c)">${esc(h.cn)}<small>${h.cn !== h.en ? esc(h.en) : '&nbsp;'}</small></div></div>` : `<div class="pickrow"><div class="ph big">?</div><div class="pick none">${me ? '点“🎲 随机”或上方英雄' : '未选英雄'}</div></div>`
   const roles = me
-    ? `<div class="roles">${opts.map(([rk, r]) => `<button class="${rk ? 'r-' + rk : ''}${(s.role || '') === rk ? ' on' : ''}" data-act="role" data-role="${rk}" data-i="${i}" title="${r.cn}">${roleIcon(rk)}</button>`).join('')}</div>`
+    ? `<div class="roles">${opts.map(([rk, r]) => { const full = roleFull(i, rk); return `<button class="${rk ? 'r-' + rk : ''}${(s.role || '') === rk ? ' on' : ''}${full ? ' full' : ''}" data-act="role" data-role="${rk}" data-i="${i}" title="${full ? `${r.cn}已满（${ROLE_CAP[rk]}个），等有人让出` : r.cn}"${full ? ' disabled' : ''}>${roleIcon(rk)}</button>` }).join('')}</div>`
     : s.role ? `<div class="roletag r-${s.role}">${roleIcon(s.role)}${ROLES[s.role].cn}</div>` : `<div class="roletag" style="color:var(--muted)">${m.roleLock ? '职责未定' : `${roleIcon('')}任意`}</div>`
   const acts = spectator ? '' : me
     ? `<button class="btn primary small${outOfRolls(s.cid) && (s.hero || (!canRestore(i) && rrOf(s.cid).free)) ? ' locked' : ''}" data-act="roll" data-i="${i}" title="每局最多重 roll ${MAX_REROLL} 次"><span>🎲 ${outOfRolls(s.cid) && !s.hero ? (canRestore(i) ? '取回' : rrOf(s.cid).free ? '重roll 0' : '补抽') : rrOf(s.cid).rolled ? `重roll ${rerollsLeft(s.cid)}` : '随机'}</span></button><button class="btn ghost small" data-act="leave" data-i="${i}"><span>离开</span></button>`
