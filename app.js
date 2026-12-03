@@ -4,7 +4,6 @@ import { ROLES, HEROES, HERO_BY_ID } from './heroes.js'
 
 const APP_ID = 'cocopala/owroleroll'
 const MODES = {
-  q4: { label: '少于5人组排', teams: 1, size: 4, roleLock: true },
   q5: { label: '5人组排', teams: 1, size: 5, roleLock: true },
   q6: { label: '6人组排', teams: 1, size: 6, roleLock: false },
   c5: { label: '5v5 内战', teams: 2, size: 5, roleLock: false },
@@ -43,6 +42,7 @@ let roomCode = ''
 
 let room, cfgState, slotStates, presence, votes, hist, rrState
 let kickArm = null, delArm = false, statsNight = ''
+const joinedAt = Date.now() // 本次进房时间，用来判断同名时谁先来
 
 /* ---------- 首页 ---------- */
 function cleanCode(s) { return (s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12) }
@@ -96,8 +96,8 @@ function enter() {
   room = joinRoom({ appId: APP_ID, identity: 'none' }, `room-${roomCode}`)
   cfgState = room.makeState('cfg', DEFAULT_CFG)
   slotStates = Array.from({ length: SLOT_COUNT }, (_, i) => room.makeState(`slot${i}`, {}))
-  presence = room.makeUserState('who', { cid, name: myName, spec: spectator })
-  presence.set({ cid, name: spectator ? '围观' : myName, spec: spectator })
+  presence = room.makeUserState('who', { cid, name: myName, spec: spectator, since: joinedAt })
+  presence.set({ cid, name: spectator ? '围观' : myName, spec: spectator, since: joinedAt })
   votes = room.makeUserState('vote', { id: '', heroes: [] })
   rrState = room.makeState('rr', {}) // 每人本局的重 roll 次数，按人（cid）记，换位置也带着走
   hist = room.makeState('hist', [], { maxBytes: 65536 }) // Trystero 上限 64KB，约 120 局
@@ -134,6 +134,12 @@ const slot = (i) => slotStates[i].get() || {}
 const mySlotIdx = () => (spectator ? undefined : activeIdx().find((i) => slot(i).cid === cid))
 const onlinePeople = () => Object.values(presence.getAll()).filter((v) => v && v.cid)
 const onlineCids = () => new Set(onlinePeople().map((v) => v.cid))
+// 名字重复：同房间里别人（不同 cid）已经在用这个名字（在线或已入座）
+const normName = (n) => String(n || '').trim().toLowerCase()
+// 两人同时在线同名时，先进来的保留名字（比 since，再比 cid）
+const earlier = (v) => (v.since || 0) < joinedAt || ((v.since || 0) === joinedAt && v.cid < cid)
+const nameTaken = () => !spectator && mySlotIdx() === undefined && (onlinePeople().some((v) => v.cid !== cid && !v.spec && normName(v.name) === normName(myName) && earlier(v)) ||
+  activeIdx().some((j) => slot(j).cid && slot(j).cid !== cid && normName(slot(j).name) === normName(myName)))
 const isBanned = (id) => cfg().bans.includes(id)
 const isHost = () => !spectator && cfg().host?.key === hostKey
 
@@ -163,7 +169,7 @@ const rrOf = (c) => (rrState.get() || {})[c] || {}
 const rerollsLeft = (c) => MAX_REROLL - (rrOf(c).n || 0)
 const outOfRolls = (c) => rrOf(c).rolled && rerollsLeft(c) <= 0
 // 本局第一次随机免费，之后每次算一次重 roll（手动换英雄、取消再随机、换位置都算同一个人）
-function useRoll(hero, free = false) { rrState.set((p) => { const m = { ...(p || {}) }, r = m[cid] || {}; m[cid] = { rolled: true, n: free ? r.n || 0 : r.rolled ? (r.n || 0) + 1 : 0, hero }; return m }) }
+function useRoll(hero, free = false) { rrState.set((p) => { const m = { ...(p || {}) }, r = m[cid] || {}; m[cid] = { rolled: true, n: free ? r.n || 0 : r.rolled ? (r.n || 0) + 1 : 0, hero, free: r.free || free }; return m }) }
 // 次数用完后，位置上没英雄（换了位置/被清掉）：能放回上次的英雄就放回；职责变了或被队友占了，就免费补抽一次
 const canRestore = (i) => { const last = rrOf(cid).hero; return !!last && poolFor(i, teamTaken(i)).some((h) => h.id === last) }
 function rollMe(i) {
@@ -177,6 +183,7 @@ function rollMe(i) {
     toast(`次数已用完，已放回上次的英雄：${HERO_BY_ID[last]?.cn || last}`)
     return
   }
+  if (out && rrOf(cid).free) { toast(`本局的免费补抽已经用过了，等房主全队随机开新一局`); return }
   let pool = poolFor(i, teamTaken(i))
   if (pool.length > 1 && s.hero) pool = pool.filter((h) => h.id !== s.hero)
   if (!pool.length) { toast('这个职责没有可随机的英雄了'); return }
@@ -187,7 +194,7 @@ function rollMe(i) {
   setTimeout(() => toast(`随机到：${h.cn}`), SPIN_MS)
 }
 function rollAll() {
-  if (cfg().phase === 'vote') { toast('先结束禁选投票'); return }
+  if (cfg().phase === 'vote') { toast('先结束 Ban 投票'); return }
   const m = mode(), idx = activeIdx()
   let skipped = 0, done = 0
   const sets = [], rr = {}
@@ -228,7 +235,7 @@ function tally() {
 }
 function startVote() {
   setCfg({ phase: 'vote', voteId: rid(), bans: [] })
-  toast(`禁选投票开始：每人点 ${cfg().banCount} 个想禁的英雄`)
+  toast(`Ban 投票开始：每人点 ${cfg().banCount} 个想 Ban 的英雄`)
 }
 function toggleVote(hero) {
   const c = cfg(), mine = myVote()
@@ -245,7 +252,7 @@ function endVote() {
   const bans = ranked.slice(0, c.banCount).map(([h]) => h)
   setCfg({ phase: 'pick', bans })
   activeIdx().forEach((i) => { if (bans.includes(slot(i).hero)) slotStates[i].set((p) => (bans.includes(p.hero) ? { ...p, hero: undefined } : p)) })
-  toast(bans.length ? `本局禁用：${bans.map((b) => HERO_BY_ID[b]?.cn || b).join('、')}` : '没人投票，本局不禁')
+  toast(bans.length ? `本局 Ban 掉：${bans.map((b) => HERO_BY_ID[b]?.cn || b).join('、')}` : '没人投票，本局不禁')
 }
 
 /* ---------- 记录与统计 ---------- */
@@ -317,8 +324,8 @@ function drawStats() {
     <h3>英雄出场 Top 10</h3>
     <div class="bars">${topHeroes.slice(0, 10).map(([h, n]) => `<div class="barrow hb r-${HERO_BY_ID[h]?.role || 'damage'}">${hv(h)}<i style="width:${(n / maxH) * 100}%"></i><b>${n}</b></div>`).join('')}</div>
     <h3>每局记录</h3>
-    <table><tr><th>时间</th><th>模式</th><th>禁用</th><th>阵容</th></tr>
-    ${rounds.slice().reverse().map((r) => `<tr><td>${fmt(r.t)}</td><td>${esc(MODES[r.m]?.label || r.m)}</td><td>${(r.b || []).map((b) => hv(b)).join('') || '—'}</td><td><div class="lineup">${r.p.map((p) => `<span class="lu">${hv(p.h)}<span style="color:${MODES[r.m]?.teams === 2 ? (p.t ? 'var(--teamB)' : 'var(--teamA)') : 'inherit'}">${esc(p.n)}</span></span>`).join('')}</div></td></tr>`).join('')}
+    <table><tr><th>时间</th><th>模式</th><th>Ban</th><th>阵容</th></tr>
+    ${rounds.slice().reverse().map((r) => `<tr><td>${fmt(r.t)}</td><td>${esc(MODES[r.m]?.label || (r.m === 'q4' ? '少于5人组排' : r.m))}</td><td>${(r.b || []).map((b) => hv(b)).join('') || '—'}</td><td><div class="lineup">${r.p.map((p) => `<span class="lu">${hv(p.h)}<span style="color:${MODES[r.m]?.teams === 2 ? (p.t ? 'var(--teamB)' : 'var(--teamA)') : 'inherit'}">${esc(p.n)}</span></span>`).join('')}</div></td></tr>`).join('')}
     </table>
     ${spectator ? '' : `<p style="margin-top:16px"><button class="btn ghost small" id="delNight"><span>${delArm ? '再点一次确认删除' : `删除 ${nightLabel(statsNight)} 的记录`}</span></button></p>`}
   </div>`
@@ -337,6 +344,7 @@ function drawStats() {
 
 /* ---------- 位置操作 ---------- */
 function claim(i) {
+  if (nameTaken()) { toast(`“${myName}”已经有人在用了，点上方“换名字 / 围观”换一个`); return }
   const cur = mySlotIdx()
   slotStates[i].set((p) => (p.cid && p.cid !== cid ? p : { cid, name: myName }))
   if (cur !== undefined && cur !== i) slotStates[cur].set((p) => (p.cid === cid ? {} : p))
@@ -349,6 +357,7 @@ function kick(i) {
   slotStates[i].set({})
 }
 function setRole(i, role) {
+  if (outOfRolls(cid) && slot(i).hero && role !== (slot(i).role || '')) { toast(`本局已重 roll ${MAX_REROLL} 次，不能再换职责，等房主全队随机`); return }
   if (mode().roleLock && role) {
     const used = activeIdx().filter((j) => j !== i && teamOf(j) === teamOf(i) && slot(j).role === role).length
     if (used >= ROLE_CAP[role]) { toast(`${ROLES[role].cn}位置已满（${ROLE_CAP[role]}个）`); return }
@@ -410,8 +419,8 @@ function bindBar() {
     if (a === 'claimHost') cfgState.set((p) => { const c = { ...DEFAULT_CFG, ...p }; return c.host ? c : { ...c, host: { key: hostKey, name: myName } } })
     else if (a === 'releaseHost') cfgState.set((p) => { const c = { ...DEFAULT_CFG, ...p }; return c.host?.key === hostKey ? { ...c, host: null } : c })
   }
-  $('banCount').onclick = (e) => { const n = +e.target.closest('[data-n]')?.dataset.n; if (n) hostOnly(() => setCfg({ banCount: n }), '改禁选数量')() }
-  $('voteBtn').onclick = hostOnly(() => (cfg().phase === 'vote' ? endVote() : startVote()), '开禁选投票')
+  $('banCount').onclick = (e) => { const n = +e.target.closest('[data-n]')?.dataset.n; if (n) hostOnly(() => setCfg({ banCount: n }), '改 Ban 数量')() }
+  $('voteBtn').onclick = hostOnly(() => (cfg().phase === 'vote' ? endVote() : startVote()), '开始 Ban')
   $('rollAll').onclick = hostOnly(rollAll, '全队随机')
   $('recordBtn').onclick = hostOnly(recordRound, '记录本局')
   $('shuffle').onclick = hostOnly(shuffleTeams, '随机分队')
@@ -424,7 +433,7 @@ function bindBar() {
     const a = e.target.closest('[data-act]')?.dataset.act
     if (a === 'endVote') hostOnly(endVote, '结束投票')()
     else if (a === 'cancelVote') hostOnly(() => setCfg({ phase: 'pick' }), '取消投票')()
-    else if (a === 'clearBans') hostOnly(() => setCfg({ bans: [] }), '解除禁用')()
+    else if (a === 'clearBans') hostOnly(() => setCfg({ bans: [] }), '解除 Ban')()
   }
   $('teams').onclick = (e) => {
     const b = e.target.closest('[data-act]'); if (!b || spectator) return
@@ -468,7 +477,7 @@ function draw() {
     : `<button class="btn primary hostbtn" data-act="claimHost"${spectator ? ' disabled' : ''}><span>👑 认领房主</span></button>`
   for (const b of $('banCount').children) b.classList.toggle('on', +b.dataset.n === c.banCount)
   $('actions').hidden = spectator
-  $('voteBtn').firstElementChild.textContent = voting ? '🗳 结束投票' : '🗳 禁选投票'
+  $('voteBtn').firstElementChild.textContent = voting ? '🚫 结束 Ban' : '🚫 Ban'
   $('voteBtn').classList.toggle('on', voting)
   $('shuffle').hidden = m.teams !== 2
   for (const id of ['banCount', 'voteBtn', 'rollAll', 'shuffle', 'resetHeroes']) $(id).classList.toggle('locked', !isHost())
@@ -481,10 +490,11 @@ function draw() {
   if (voting) {
     const { voters } = tally()
     const mine = myVote()
-    bannerHtml = `🗳 禁选投票中：每人点 ${c.banCount} 个想禁的英雄（${spectator ? '围观不能投票' : `你已投 ${mine.length}/${c.banCount}`}），已有 ${voters} 人投票。${spectator ? '' : '<button class="btn primary small" data-act="endVote"><span>结束投票</span></button><button class="btn ghost small" data-act="cancelVote"><span>取消</span></button>'}`
+    bannerHtml = `🚫 Ban 投票中：每人点 ${c.banCount} 个想 Ban 的英雄（${spectator ? '围观不能投票' : `你已投 ${mine.length}/${c.banCount}`}），已有 ${voters} 人投票。${spectator ? '' : '<button class="btn primary small" data-act="endVote"><span>结束投票</span></button><button class="btn ghost small" data-act="cancelVote"><span>取消</span></button>'}`
   } else if (c.bans.length) {
-    bannerHtml = `⛔ 本局禁用：${c.bans.map((b) => esc(HERO_BY_ID[b]?.cn || b)).join('、')}　随机会自动跳过。${spectator ? '' : '<button class="btn ghost small" data-act="clearBans"><span>解除禁用</span></button>'}`
-  } else if (!spectator && mi === undefined) bannerHtml = '点任意空位上的“认领”占一个位置。'
+    bannerHtml = `🚫 本局 Ban 掉：${c.bans.map((b) => esc(HERO_BY_ID[b]?.cn || b)).join('、')}　随机会自动跳过。${spectator ? '' : '<button class="btn ghost small" data-act="clearBans"><span>解除 Ban</span></button>'}`
+  } else if (nameTaken()) bannerHtml = `⚠️ “${esc(myName)}”已经有人在用了，不能重复使用。点右上角“换名字 / 围观”换一个名字。`
+  else if (!spectator && mi === undefined) bannerHtml = '点任意空位上的“认领”占一个位置。'
   else if (!spectator && m.roleLock && !slot(mi).role) bannerHtml = '进游戏确定职责后，在你的位置上点职责，再点“🎲 随机”。'
   banner.hidden = !bannerHtml
   banner.innerHTML = bannerHtml
@@ -632,7 +642,7 @@ function slotHtml(i, m, online) {
     ? `<div class="roles">${opts.map(([rk, r]) => `<button class="${rk ? 'r-' + rk : ''}${(s.role || '') === rk ? ' on' : ''}" data-act="role" data-role="${rk}" data-i="${i}" title="${r.cn}">${roleIcon(rk)}</button>`).join('')}</div>`
     : s.role ? `<div class="roletag r-${s.role}">${roleIcon(s.role)}${ROLES[s.role].cn}</div>` : `<div class="roletag" style="color:var(--muted)">${m.roleLock ? '职责未定' : `${roleIcon('')}任意`}</div>`
   const acts = spectator ? '' : me
-    ? `<button class="btn primary small${outOfRolls(s.cid) && s.hero ? ' locked' : ''}" data-act="roll" data-i="${i}" title="每局最多重 roll ${MAX_REROLL} 次"><span>🎲 ${outOfRolls(s.cid) && !s.hero ? (canRestore(i) ? '取回' : '补抽') : rrOf(s.cid).rolled ? `重roll ${rerollsLeft(s.cid)}` : '随机'}</span></button><button class="btn ghost small" data-act="leave" data-i="${i}"><span>离开</span></button>`
+    ? `<button class="btn primary small${outOfRolls(s.cid) && (s.hero || (!canRestore(i) && rrOf(s.cid).free)) ? ' locked' : ''}" data-act="roll" data-i="${i}" title="每局最多重 roll ${MAX_REROLL} 次"><span>🎲 ${outOfRolls(s.cid) && !s.hero ? (canRestore(i) ? '取回' : rrOf(s.cid).free ? '重roll 0' : '补抽') : rrOf(s.cid).rolled ? `重roll ${rerollsLeft(s.cid)}` : '随机'}</span></button><button class="btn ghost small" data-act="leave" data-i="${i}"><span>离开</span></button>`
     : isHost() ? `<button class="btn ghost small" data-act="kick" data-i="${i}"><span>${kickArm === i ? '确认踢出？' : '踢出'}</span></button>` : ''
   // 名字放在框外正下方
   return `<div class="seat" id="seat-${i}"><div class="slot taken${me ? ' me' : ''}${spin ? ' spinning' : ''}${flash ? ' flash' : ''}">${pick}${roles}<div class="acts">${acts}</div></div><div class="seatname${me ? ' me' : ''}"><span class="dot${online.has(s.cid) ? ' on' : ''}"></span><span>${esc(s.name)}${me ? '（我）' : ''}</span></div></div>`
