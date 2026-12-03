@@ -163,18 +163,27 @@ const rrOf = (c) => (rrState.get() || {})[c] || {}
 const rerollsLeft = (c) => MAX_REROLL - (rrOf(c).n || 0)
 const outOfRolls = (c) => rrOf(c).rolled && rerollsLeft(c) <= 0
 // 本局第一次随机免费，之后每次算一次重 roll（手动换英雄、取消再随机、换位置都算同一个人）
-function useRoll() { rrState.set((p) => { const m = { ...(p || {}) }, r = m[cid] || {}; m[cid] = { rolled: true, n: r.rolled ? (r.n || 0) + 1 : 0 }; return m }) }
+function useRoll(hero, free = false) { rrState.set((p) => { const m = { ...(p || {}) }, r = m[cid] || {}; m[cid] = { rolled: true, n: free ? r.n || 0 : r.rolled ? (r.n || 0) + 1 : 0, hero }; return m }) }
+// 次数用完后，位置上没英雄（换了位置/被清掉）：能放回上次的英雄就放回；职责变了或被队友占了，就免费补抽一次
+const canRestore = (i) => { const last = rrOf(cid).hero; return !!last && poolFor(i, teamTaken(i)).some((h) => h.id === last) }
 function rollMe(i) {
   const s = slot(i)
   if (mode().roleLock && !s.role) { toast('先选职责，再随机'); return }
-  if (outOfRolls(cid)) { toast(`本局已重 roll ${MAX_REROLL} 次，等房主全队随机开新一局`); return }
+  const out = outOfRolls(cid)
+  if (out && s.hero) { toast(`本局已重 roll ${MAX_REROLL} 次，等房主全队随机开新一局`); return }
+  if (out && canRestore(i)) {
+    const last = rrOf(cid).hero
+    slotStates[i].set((p) => (p.cid === cid ? { ...p, hero: last, manual: true } : p))
+    toast(`次数已用完，已放回上次的英雄：${HERO_BY_ID[last]?.cn || last}`)
+    return
+  }
   let pool = poolFor(i, teamTaken(i))
   if (pool.length > 1 && s.hero) pool = pool.filter((h) => h.id !== s.hero)
   if (!pool.length) { toast('这个职责没有可随机的英雄了'); return }
   const h = pickRandom(pool)
   // 本局第一次随机免费，之后每次算一次重 roll（取消英雄再随机也算）
   slotStates[i].set((p) => (p.cid === cid ? { ...p, hero: h.id, manual: false } : p))
-  useRoll()
+  useRoll(h.id, out) // 次数用完后的补抽不算次数
   setTimeout(() => toast(`随机到：${h.cn}`), SPIN_MS)
 }
 function rollAll() {
@@ -192,7 +201,7 @@ function rollAll() {
       const h = pickRandom(pool)
       taken.add(h.id)
       done++
-      rr[s.cid] = { rolled: true, n: 0 } // 全队随机 = 新一局的第一次，所有人重 roll 次数归零
+      rr[s.cid] = { rolled: true, n: 0, hero: h.id } // 全队随机 = 新一局的第一次，所有人重 roll 次数归零
       sets.push(() => slotStates[i].set((p) => (p.cid === s.cid ? { ...p, hero: h.id, manual: false } : p)))
     }
   }
@@ -354,13 +363,16 @@ function clickHero(hero) {
   if (spectator) return
   if (cfg().phase === 'vote') { toggleVote(hero); return }
   const mi = mySlotIdx()
-  if (mi !== undefined && slot(mi).hero === hero.id) { slotStates[mi].set((p) => ({ ...p, hero: undefined })); return }
+  if (mi !== undefined && slot(mi).hero === hero.id) {
+    if (outOfRolls(cid)) { toast(`本局已重 roll ${MAX_REROLL} 次，不能取消英雄`); return }
+    slotStates[mi].set((p) => ({ ...p, hero: undefined })); return
+  }
   const why = blockReason(hero)
   if (why) { toast(why); return }
   const s = slot(mi)
-  if (outOfRolls(cid)) { toast(`本局已重 roll ${MAX_REROLL} 次，不能再换英雄`); return }
+  if (outOfRolls(cid)) { toast(`本局已重 roll ${MAX_REROLL} 次，不能再换英雄${s.hero ? '' : '，点“🎲 取回”'}`); return }
   slotStates[mi].set((p) => (p.cid === cid ? { ...p, hero: hero.id, manual: true } : p))
-  useRoll()
+  useRoll(hero.id)
 }
 function setCfg(patch) { cfgState.set((p) => ({ ...DEFAULT_CFG, ...p, ...patch })) }
 
@@ -620,7 +632,7 @@ function slotHtml(i, m, online) {
     ? `<div class="roles">${opts.map(([rk, r]) => `<button class="${rk ? 'r-' + rk : ''}${(s.role || '') === rk ? ' on' : ''}" data-act="role" data-role="${rk}" data-i="${i}" title="${r.cn}">${roleIcon(rk)}</button>`).join('')}</div>`
     : s.role ? `<div class="roletag r-${s.role}">${roleIcon(s.role)}${ROLES[s.role].cn}</div>` : `<div class="roletag" style="color:var(--muted)">${m.roleLock ? '职责未定' : `${roleIcon('')}任意`}</div>`
   const acts = spectator ? '' : me
-    ? `<button class="btn primary small${outOfRolls(s.cid) ? ' locked' : ''}" data-act="roll" data-i="${i}" title="每局最多重 roll ${MAX_REROLL} 次"><span>🎲 ${rrOf(s.cid).rolled ? `重roll ${rerollsLeft(s.cid)}` : '随机'}</span></button><button class="btn ghost small" data-act="leave" data-i="${i}"><span>离开</span></button>`
+    ? `<button class="btn primary small${outOfRolls(s.cid) && s.hero ? ' locked' : ''}" data-act="roll" data-i="${i}" title="每局最多重 roll ${MAX_REROLL} 次"><span>🎲 ${outOfRolls(s.cid) && !s.hero ? (canRestore(i) ? '取回' : '补抽') : rrOf(s.cid).rolled ? `重roll ${rerollsLeft(s.cid)}` : '随机'}</span></button><button class="btn ghost small" data-act="leave" data-i="${i}"><span>离开</span></button>`
     : isHost() ? `<button class="btn ghost small" data-act="kick" data-i="${i}"><span>${kickArm === i ? '确认踢出？' : '踢出'}</span></button>` : ''
   // 名字放在框外正下方
   return `<div class="seat" id="seat-${i}"><div class="slot taken${me ? ' me' : ''}${spin ? ' spinning' : ''}${flash ? ' flash' : ''}">${pick}${roles}<div class="acts">${acts}</div></div><div class="seatname${me ? ' me' : ''}"><span class="dot${online.has(s.cid) ? ' on' : ''}"></span><span>${esc(s.name)}${me ? '（我）' : ''}</span></div></div>`
