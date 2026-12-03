@@ -1,6 +1,6 @@
 // 英雄名单与头像（2026 第 5 赛季，共 54 名）
 // 数据来自群友 CAPABARA 的 RollW（https://github.com/Ayay6/RollW），其数据源为 OverFast API，同步于 2026-12-03。
-// 头像直接引用暴雪官方 CDN，不做转存。2026 新英雄中文名由 Sean 按国服叫法校对（Shion 待定）。
+// 头像直接引用暴雪官方 CDN，不做转存。2026 新英雄中文名由 Sean 按国服叫法校对（Vendetta 待定）。
 // 新英雄上线：加一行 [英文名, 中文名, 职责, 头像文件名]。
 export const ROLES = {
   tank: { cn: '重装', en: 'Tank' },
@@ -38,14 +38,14 @@ const LIST = [
   ['Mei', '美', 'damage', '4a55ced3bd597fb08e0fde9dc007f8543ac616ba98ca3db9b0e4d871a8ae17f8.png'],
   ['Pharah', '法老之鹰', 'damage', '60ac2d5de4a6d34644d8872233da402f1436c87f804bb11a21661bb30bf4a51f.png'],
   ['Reaper', '死神', 'damage', 'dc6ff07ac790c00dc95a40882449617bb6e0e38906b353a630cffe0c815270a9.png'],
-  ['Shion', '', 'damage', '070481cf871590a2b45a51d1335f9fe3d65eb4e4d361ecdd998b34fae2ed65d5.png'],
+  ['Shion', '死怨', 'damage', '070481cf871590a2b45a51d1335f9fe3d65eb4e4d361ecdd998b34fae2ed65d5.png'],
   ['Sierra', '西拉', 'damage', '4bfd3d8b95844231115cb5bf4db03344c71bc3e865189c52403b2dc51438e63a.png'],
   ['Sojourn', '索杰恩', 'damage', '82b8c1b8765dcb9a0ba16e343c3516bf324c771ac81e9878473280216e70a889.png'],
   ['Soldier: 76', '士兵：76', 'damage', 'c93b5f0a528c40473188f77cc2a267aee7d5b6cf5c9e104105d634b4388674e2.png'],
   ['Symmetra', '秩序之光', 'damage', 'ebec57e8bd68b3d4383edfeb34f8f52dd0b94a6467d594c2fee722e8a97c32aa.png'],
   ['Torbjörn', '托比昂', 'damage', 'ce17118cedc29b0d2ac1e059666bed36b9531c85079b0b894bb402d12c917ba9.png'],
   ['Tracer', '猎空', 'damage', '4504f6f15cb3feaa92ecd38e01dcf751cb5abdac2e0bb52d0555727e53277502.png'],
-  ['Vendetta', '死怨', 'damage', 'cf8ffb52b6f315546d5e94e9d6defad5a2c570798776956de23f47536f9529da.png'],
+  ['Vendetta', '', 'damage', 'cf8ffb52b6f315546d5e94e9d6defad5a2c570798776956de23f47536f9529da.png'],
   ['Venture', '探奇', 'damage', 'dcab9123f5f55df22e54d4e797de43c71b917e0149dd059a7fd6136f48464cd0.png'],
   ['Widowmaker', '黑百合', 'damage', '6e4702b45f196aaf51555cf57327322721f45458b17f5f0643ed008a88378259.png'],
   ['Ana', '安娜', 'support', '985b06beae46b7ba3ca87d1512d0fc62ca7f206ceca58ef16fc44d43a1cc84ed.png'],
