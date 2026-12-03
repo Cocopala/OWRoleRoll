@@ -23,7 +23,7 @@ export function localJoin(_cfg, roomId) {
     },
     makeUserState(k, init) {
       const st = mk(k, init, true); st.u = 1
-      return { getAll: () => st.v, onChange: (h) => st.hs.push(h), async set(n) { st.v = { ...st.v, [me]: n }; ch.postMessage({ t: 'set', k, u: 1, v: n, from: me }); st.fire() } }
+      return { getAll: () => st.v, get: (id) => st.v[id || me], onChange: (h) => st.hs.push(h), async set(n) { st.v = { ...st.v, [me]: n }; ch.postMessage({ t: 'set', k, u: 1, v: n, from: me }); st.fire() } }
     },
     getUsers: () => ({ [me]: 1, ...users }),
     onUserJoin: (f) => listeners.push(f),
