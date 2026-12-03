@@ -258,9 +258,8 @@ div.ph.big { display: grid; place-items: center; color: var(--muted); font-weigh
   transform: translateX(-110%); animation: sweep .6s .82s ease-in-out both; }
 @keyframes sweep { to { transform: translateX(110%); } }
 /* 随机最后两下：淡入 */
-.slot .pickrow.soft > .ph.big, .slot .pickrow.soft .pick { animation: softin .32s ease-out both; }
+.slot .pickrow.soft > .ph.big { animation: softin .32s ease-out both; }
 @keyframes softin { 0% { opacity: 0; transform: scale(.94); } 100% { opacity: 1; transform: none; } }
-.slot.flash .pick { animation: namein .4s .66s both ease-out; }
 @keyframes namein { 0% { opacity: 0; transform: translateY(6px); } 100% { opacity: 1; transform: none; } }
 
 /* 右下角：作者 + 致谢 */
