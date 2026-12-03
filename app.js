@@ -171,6 +171,7 @@ function rollAll() {
   if (cfg().phase === 'vote') { toast('先结束禁选投票'); return }
   const m = mode(), idx = activeIdx()
   let skipped = 0, done = 0
+  const sets = []
   for (let t = 0; t < m.teams; t++) {
     const taken = new Set()
     for (const i of shuffle(idx.filter((i) => teamOf(i) === t && slot(i).cid))) {
@@ -181,9 +182,10 @@ function rollAll() {
       const h = pickRandom(pool)
       taken.add(h.id)
       done++
-      slotStates[i].set((p) => (p.cid === s.cid ? { ...p, hero: h.id, manual: false } : p))
+      sets.push(() => slotStates[i].set((p) => (p.cid === s.cid ? { ...p, hero: h.id, manual: false } : p)))
     }
   }
+  shuffle(sets).forEach((f) => f()) // 落下顺序随机
   if (!done && !skipped) toast('还没有人入座')
   else if (skipped) toast(`已随机 ${done} 人，${skipped} 人还没选职责`)
 }
@@ -358,6 +360,12 @@ function resetHeroes() {
   toast('已清空所有人的英雄和职责')
 }
 
+// 房间级操作只有房主能做
+const hostOnly = (fn, what) => (...a) => {
+  if (spectator) return
+  if (!isHost()) { toast(cfg().host ? `只有房主 ${cfg().host.name} 能${what}` : `先认领房主，才能${what}`); return }
+  return fn(...a)
+}
 function bindBar() {
   $('modes').innerHTML = Object.entries(MODES).map(([k, m]) => `<button class="btn" data-mode="${k}"><span>${m.label}</span></button>`).join('')
   $('modes').onclick = (e) => {
@@ -371,21 +379,21 @@ function bindBar() {
     if (a === 'claimHost') cfgState.set((p) => { const c = { ...DEFAULT_CFG, ...p }; return c.host ? c : { ...c, host: { key: hostKey, name: myName } } })
     else if (a === 'releaseHost') cfgState.set((p) => { const c = { ...DEFAULT_CFG, ...p }; return c.host?.key === hostKey ? { ...c, host: null } : c })
   }
-  $('banCount').onclick = (e) => { const n = +e.target.closest('[data-n]')?.dataset.n; if (n) setCfg({ banCount: n }) }
-  $('voteBtn').onclick = () => (cfg().phase === 'vote' ? endVote() : startVote())
-  $('rollAll').onclick = rollAll
-  $('recordBtn').onclick = recordRound
-  $('shuffle').onclick = shuffleTeams
-  $('resetHeroes').onclick = resetHeroes
+  $('banCount').onclick = (e) => { const n = +e.target.closest('[data-n]')?.dataset.n; if (n) hostOnly(() => setCfg({ banCount: n }), '改禁选数量')() }
+  $('voteBtn').onclick = hostOnly(() => (cfg().phase === 'vote' ? endVote() : startVote()), '开禁选投票')
+  $('rollAll').onclick = hostOnly(rollAll, '全队随机')
+  $('recordBtn').onclick = hostOnly(recordRound, '记录本局')
+  $('shuffle').onclick = hostOnly(shuffleTeams, '随机分队')
+  $('resetHeroes').onclick = hostOnly(resetHeroes, '清空英雄')
   $('statsBtn').onclick = () => { $('stats').hidden = false; drawStats() }
   $('statsClose').onclick = () => { $('stats').hidden = true }
   $('stats').onclick = (e) => { if (e.target === $('stats')) $('stats').hidden = true }
   $('heroes').onclick = (e) => { const id = e.target.closest('[data-hero]')?.dataset.hero; if (id) clickHero(HERO_BY_ID[id]) }
   $('banner').onclick = (e) => {
     const a = e.target.closest('[data-act]')?.dataset.act
-    if (a === 'endVote') endVote()
-    else if (a === 'cancelVote') setCfg({ phase: 'pick' })
-    else if (a === 'clearBans') setCfg({ bans: [] })
+    if (a === 'endVote') hostOnly(endVote, '结束投票')()
+    else if (a === 'cancelVote') hostOnly(() => setCfg({ phase: 'pick' }), '取消投票')()
+    else if (a === 'clearBans') hostOnly(() => setCfg({ bans: [] }), '解除禁用')()
   }
   $('teams').onclick = (e) => {
     const b = e.target.closest('[data-act]'); if (!b || spectator) return
@@ -432,6 +440,8 @@ function draw() {
   $('voteBtn').firstElementChild.textContent = voting ? '🗳 结束投票' : '🗳 禁选投票'
   $('voteBtn').classList.toggle('on', voting)
   $('shuffle').hidden = m.teams !== 2
+  for (const id of ['banCount', 'voteBtn', 'rollAll', 'shuffle', 'resetHeroes']) $(id).classList.toggle('locked', !isHost())
+  $('recwrap').hidden = !isHost()
 
   // 提示条
   const banner = $('banner')
@@ -503,16 +513,19 @@ function detectSpins(idx) {
     if (cur && !s.manual && lastHero[i] !== undefined && lastHero[i] !== cur) { // 手动点选不滚动
       const role = HERO_BY_ID[cur]?.role
       const pool = shuffle(HEROES.filter((h) => h.role === role && h.id !== cur && !isBanned(h.id)))
-      spins[i] = { start: now, pool }
+      // 多张同时随机：一起开始滚，按到达顺序（全队随机时已打乱）依次落下
+      const lastEnd = Math.max(0, ...Object.values(spins).filter((x) => !x.landed).map((x) => x.end))
+      spins[i] = { start: now, end: Math.max(now + SPIN_MS, lastEnd + LAND_GAP), pool }
     }
     lastHero[i] = cur
   }
   if (Object.keys(spins).length && !spinTick) spinTick = setInterval(tickSpins, 60)
 }
-const spinning = (i) => spins[i] && Date.now() - spins[i].start < SPIN_MS
+const LAND_GAP = 480
+const spinning = (i) => spins[i] && Date.now() < spins[i].end
 function spinFrame(i) {
-  const sp = spins[i], p = Math.min(1, (Date.now() - sp.start) / SPIN_MS)
-  const f = Math.floor(SPIN_STEPS * (1 - Math.pow(1 - p, 3))) // 先快后慢
+  const sp = spins[i], dur = sp.end - sp.start, p = Math.min(1, (Date.now() - sp.start) / dur)
+  const f = Math.floor(SPIN_STEPS * (dur / SPIN_MS) * (1 - Math.pow(1 - p, 3))) // 先快后慢
   return sp.pool[f % sp.pool.length]
 }
 const FLASH_MS = 1600
@@ -521,10 +534,10 @@ function tickSpins() {
   let landed = false
   const rolling = []
   for (const i of Object.keys(spins)) {
-    const el = now - spins[i].start
-    if (el < SPIN_MS) rolling.push(+i)
-    else if (!spins[i].landed) { spins[i].landed = true; landed = true }
-    else if (el > SPIN_MS + FLASH_MS) { delete spins[i]; landed = true }
+    const sp = spins[i]
+    if (now < sp.end) rolling.push(+i)
+    else if (!sp.landed) { sp.landed = true; landed = true }
+    else if (now > sp.end + FLASH_MS) { delete spins[i]; landed = true }
   }
   if (!Object.keys(spins).length) { clearInterval(spinTick); spinTick = 0 }
   if (landed) render()
