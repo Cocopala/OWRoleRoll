@@ -362,7 +362,7 @@ function resetHeroes() {
 
 // 房间级操作只有房主能做
 const hostOnly = (fn, what) => (...a) => {
-  if (spectator) return
+  if (spectator) { toast('围观中不能操作'); return }
   if (!isHost()) { toast(cfg().host ? `只有房主 ${cfg().host.name} 能${what}` : `先认领房主，才能${what}`); return }
   return fn(...a)
 }
@@ -441,7 +441,8 @@ function draw() {
   $('voteBtn').classList.toggle('on', voting)
   $('shuffle').hidden = m.teams !== 2
   for (const id of ['banCount', 'voteBtn', 'rollAll', 'shuffle', 'resetHeroes']) $(id).classList.toggle('locked', !isHost())
-  $('recwrap').hidden = !isHost()
+  $('recwrap').classList.toggle('locked', !isHost())
+  $('recordBtn').title = isHost() ? '把本局每个人的英雄记进统计' : '只有房主能记录本局'
 
   // 提示条
   const banner = $('banner')
@@ -557,16 +558,16 @@ function slotHtml(i, m, online) {
   const me = s.cid === cid && !spectator
   const spin = spinning(i)
   const h = spin ? spinFrame(i) : s.hero && HERO_BY_ID[s.hero]
-  const pick = h ? `<div class="pickrow r-${h.role}">${img(h, 'big')}<div class="pick" style="color:var(--c)">${esc(h.cn)}<small>${h.cn !== h.en ? esc(h.en) : '&nbsp;'}</small></div></div>` : `<div class="pickrow"><div class="ph big">?</div><div class="pick none">${me ? '点“🎲 随机”或上方英雄' : '未选英雄'}</div></div>`
+  const flash = !spin && spins[i]?.landed
+  const pick = h ? `<div class="pickrow r-${h.role}">${img(h, 'big')}${flash ? RIPPLE : ''}<div class="pick" style="color:var(--c)">${esc(h.cn)}<small>${h.cn !== h.en ? esc(h.en) : '&nbsp;'}</small></div></div>` : `<div class="pickrow"><div class="ph big">?</div><div class="pick none">${me ? '点“🎲 随机”或上方英雄' : '未选英雄'}</div></div>`
   const roles = me
     ? `<div class="roles">${opts.map(([rk, r]) => `<button class="${rk ? 'r-' + rk : ''}${(s.role || '') === rk ? ' on' : ''}" data-act="role" data-role="${rk}" data-i="${i}" title="${r.cn}">${roleIcon(rk)}</button>`).join('')}</div>`
     : s.role ? `<div class="roletag r-${s.role}">${roleIcon(s.role)}${ROLES[s.role].cn}</div>` : `<div class="roletag" style="color:var(--muted)">${m.roleLock ? '职责未定' : `${roleIcon('')}任意`}</div>`
   const acts = spectator ? '' : me
     ? `<button class="btn primary small" data-act="roll" data-i="${i}"><span>🎲 随机</span></button><button class="btn ghost small" data-act="leave" data-i="${i}"><span>离开</span></button>`
     : `<button class="btn ghost small" data-act="kick" data-i="${i}"><span>${kickArm === i ? '确认踢出？' : '踢出'}</span></button>`
-  const flash = !spin && spins[i]?.landed
   // 名字放在框外正下方
-  return `<div class="seat" id="seat-${i}">${flash ? RIPPLE : ''}<div class="slot taken${me ? ' me' : ''}${spin ? ' spinning' : ''}${flash ? ' flash' : ''}">${pick}${roles}<div class="acts">${acts}</div></div><div class="seatname${me ? ' me' : ''}"><span class="dot${online.has(s.cid) ? ' on' : ''}"></span><span>${esc(s.name)}${me ? '（我）' : ''}</span></div></div>`
+  return `<div class="seat" id="seat-${i}"><div class="slot taken${me ? ' me' : ''}${spin ? ' spinning' : ''}${flash ? ' flash' : ''}">${pick}${roles}<div class="acts">${acts}</div></div><div class="seatname${me ? ' me' : ''}"><span class="dot${online.has(s.cid) ? ' on' : ''}"></span><span>${esc(s.name)}${me ? '（我）' : ''}</span></div></div>`
 }
 
 let toastT
