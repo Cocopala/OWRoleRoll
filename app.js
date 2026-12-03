@@ -242,7 +242,7 @@ function bindBar() {
 
 /* ---------- 渲染 ---------- */
 let raf = 0
-function render() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw() }) }
+function render() { if (!raf) raf = setTimeout(() => { raf = 0; draw() }, 16) }
 
 function draw() {
   const c = cfg(), m = mode(), idx = activeIdx(), online = onlineCids(), mi = mySlotIdx()
