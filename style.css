@@ -229,3 +229,8 @@ div.ph.big { display: grid; place-items: center; color: var(--muted); font-weigh
 .seatname { height: 22px; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 800; color: var(--navy); overflow: hidden; }
 .seatname span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .seatname.me { color: var(--accent-d); }
+
+/* 英雄名两行固定高度，避免卡片高低不齐 */
+.slot .pick { height: 44px; display: flex; flex-direction: column; justify-content: center; align-items: center; white-space: nowrap; }
+.slot .pick small { height: 14px; line-height: 14px; }
+.slot .roles { min-height: 28px; }

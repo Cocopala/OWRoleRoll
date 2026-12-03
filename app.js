@@ -531,7 +531,7 @@ function slotHtml(i, m, online) {
   const me = s.cid === cid && !spectator
   const spin = spinning(i)
   const h = spin ? spinFrame(i) : s.hero && HERO_BY_ID[s.hero]
-  const pick = h ? `<div class="pickrow r-${h.role}">${img(h, 'big')}<div class="pick" style="color:var(--c)">${esc(h.cn)}${h.cn !== h.en ? `<small>${esc(h.en)}</small>` : ''}</div></div>` : `<div class="pickrow"><div class="ph big">?</div><div class="pick none">${me ? '点“🎲 随机”或上方英雄' : '未选英雄'}</div></div>`
+  const pick = h ? `<div class="pickrow r-${h.role}">${img(h, 'big')}<div class="pick" style="color:var(--c)">${esc(h.cn)}<small>${h.cn !== h.en ? esc(h.en) : '&nbsp;'}</small></div></div>` : `<div class="pickrow"><div class="ph big">?</div><div class="pick none">${me ? '点“🎲 随机”或上方英雄' : '未选英雄'}</div></div>`
   const opts = [...(m.roleLock ? [] : [['', { cn: '任意' }]]), ...Object.entries(ROLES)]
   const roles = me
     ? `<div class="roles">${opts.map(([rk, r]) => `<button class="${rk ? 'r-' + rk : ''}${(s.role || '') === rk ? ' on' : ''}" data-act="role" data-role="${rk}" data-i="${i}" title="${r.cn}">${roleIcon(rk)}</button>`).join('')}</div>`
