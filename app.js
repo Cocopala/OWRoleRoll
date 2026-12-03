@@ -546,7 +546,9 @@ function tickSpins() {
   else for (const i of rolling) { const el = document.getElementById(`seat-${i}`); if (el) el.outerHTML = slotHtml(i, mode(), onlineCids()) }
 }
 // 落定特效：光圈 + 爆开的碎片
-const RIPPLE = '<div class="ripple"><i></i><i></i><i></i></div>'
+// 落定特效：残影 + 闪电
+const BOLTS = '<svg class="zap" viewBox="-60 -60 120 120" aria-hidden="true"><polyline points="-8,-34 -16,-44 -10,-48 -22,-60"/><polyline points="30,-14 42,-20 44,-12 58,-22"/><polyline points="32,22 40,34 34,38 46,54"/><polyline points="-30,18 -42,22 -40,30 -56,36"/><polyline points="12,-36 16,-48 24,-46 26,-60"/><polyline points="-34,-14 -46,-10 -48,-18 -60,-14"/></svg>'
+const landFx = (h) => `<span class="ghosts">${img(h, 'big')}${img(h, 'big')}${img(h, 'big')}</span>${BOLTS}`
 
 // 头像（暴雪官方 CDN），加载失败时显示首字
 const img = (h, cls = '') => h.img ? `<span class="ph ${cls}"><img src="${h.img}" alt=""${cls ? '' : ' loading="lazy"'} referrerpolicy="no-referrer" onerror="this.remove()"><em>${esc(h.cn.slice(0, 1))}</em></span>` : `<span class="ph ${cls}"><em>${esc(h.cn.slice(0, 1))}</em></span>`
@@ -559,7 +561,7 @@ function slotHtml(i, m, online) {
   const spin = spinning(i)
   const h = spin ? spinFrame(i) : s.hero && HERO_BY_ID[s.hero]
   const flash = !spin && spins[i]?.landed
-  const pick = h ? `<div class="pickrow r-${h.role}">${img(h, 'big')}${flash ? RIPPLE : ''}<div class="pick" style="color:var(--c)">${esc(h.cn)}<small>${h.cn !== h.en ? esc(h.en) : '&nbsp;'}</small></div></div>` : `<div class="pickrow"><div class="ph big">?</div><div class="pick none">${me ? '点“🎲 随机”或上方英雄' : '未选英雄'}</div></div>`
+  const pick = h ? `<div class="pickrow r-${h.role}">${img(h, 'big')}${flash ? landFx(h) : ''}<div class="pick" style="color:var(--c)">${esc(h.cn)}<small>${h.cn !== h.en ? esc(h.en) : '&nbsp;'}</small></div></div>` : `<div class="pickrow"><div class="ph big">?</div><div class="pick none">${me ? '点“🎲 随机”或上方英雄' : '未选英雄'}</div></div>`
   const roles = me
     ? `<div class="roles">${opts.map(([rk, r]) => `<button class="${rk ? 'r-' + rk : ''}${(s.role || '') === rk ? ' on' : ''}" data-act="role" data-role="${rk}" data-i="${i}" title="${r.cn}">${roleIcon(rk)}</button>`).join('')}</div>`
     : s.role ? `<div class="roletag r-${s.role}">${roleIcon(s.role)}${ROLES[s.role].cn}</div>` : `<div class="roletag" style="color:var(--muted)">${m.roleLock ? '职责未定' : `${roleIcon('')}任意`}</div>`
