@@ -539,12 +539,12 @@ const img = (h, cls = '') => h.img ? `<span class="ph ${cls}"><img src="${h.img}
 
 function slotHtml(i, m, online) {
   const s = slot(i)
-  if (!s.cid) { return `<div class="seat" id="seat-${i}"><div class="slot"><div class="pickrow"><div class="ph big">+</div></div><div class="pick none">空位</div><div class="acts">${spectator ? '' : `<button class="btn primary small" data-act="claim" data-i="${i}"><span>认领</span></button>`}</div></div><div class="seatname"></div></div>` }
+  const opts = [...(m.roleLock ? [] : [['', { cn: '任意' }]]), ...Object.entries(ROLES)]
+  if (!s.cid) { return `<div class="seat" id="seat-${i}"><div class="slot"><div class="pickrow"><div class="ph big">+</div><div class="pick none">空位</div></div><div class="roles idle">${opts.map(([rk]) => `<button disabled tabindex="-1">${roleIcon(rk)}</button>`).join('')}</div><div class="acts">${spectator ? '' : `<button class="btn primary small" data-act="claim" data-i="${i}"><span>认领</span></button>`}</div></div><div class="seatname"></div></div>` }
   const me = s.cid === cid && !spectator
   const spin = spinning(i)
   const h = spin ? spinFrame(i) : s.hero && HERO_BY_ID[s.hero]
   const pick = h ? `<div class="pickrow r-${h.role}">${img(h, 'big')}<div class="pick" style="color:var(--c)">${esc(h.cn)}<small>${h.cn !== h.en ? esc(h.en) : '&nbsp;'}</small></div></div>` : `<div class="pickrow"><div class="ph big">?</div><div class="pick none">${me ? '点“🎲 随机”或上方英雄' : '未选英雄'}</div></div>`
-  const opts = [...(m.roleLock ? [] : [['', { cn: '任意' }]]), ...Object.entries(ROLES)]
   const roles = me
     ? `<div class="roles">${opts.map(([rk, r]) => `<button class="${rk ? 'r-' + rk : ''}${(s.role || '') === rk ? ' on' : ''}" data-act="role" data-role="${rk}" data-i="${i}" title="${r.cn}">${roleIcon(rk)}</button>`).join('')}</div>`
     : s.role ? `<div class="roletag r-${s.role}">${roleIcon(s.role)}${ROLES[s.role].cn}</div>` : `<div class="roletag" style="color:var(--muted)">${m.roleLock ? '职责未定' : `${roleIcon('')}任意`}</div>`

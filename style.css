@@ -270,3 +270,7 @@ div.ph.big { display: grid; place-items: center; color: var(--muted); font-weigh
 .author:hover { background: #31466b; }
 
 @media (max-width: 480px) { .banner { bottom: 106px; } .toast { bottom: 170px; } }
+
+/* 空位：浅灰职责图标占位，认领后变彩色；所有卡固定同一高度 */
+.slot .roles.idle button { color: #c9d1dd; border-color: #e3e8ef; background: #f7f9fc; cursor: default; }
+.slots .slot { min-height: 201px; }
