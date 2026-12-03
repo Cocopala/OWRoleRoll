@@ -157,14 +157,18 @@ function poolFor(i, taken) {
 }
 const teamTaken = (i) => new Set(activeIdx().filter((j) => j !== i && teamOf(j) === teamOf(i)).map((j) => slot(j).hero).filter(Boolean))
 
+const MAX_REROLL = 2
+const rerollsLeft = (s) => MAX_REROLL - (s.rerolls || 0)
 function rollMe(i) {
   const s = slot(i)
   if (mode().roleLock && !s.role) { toast('先选职责，再随机'); return }
+  if (s.rolled && rerollsLeft(s) <= 0) { toast(`本局已重 roll ${MAX_REROLL} 次，等房主记录本局或全队随机`); return }
   let pool = poolFor(i, teamTaken(i))
   if (pool.length > 1 && s.hero) pool = pool.filter((h) => h.id !== s.hero)
   if (!pool.length) { toast('这个职责没有可随机的英雄了'); return }
   const h = pickRandom(pool)
-  slotStates[i].set((p) => (p.cid === cid ? { ...p, hero: h.id, manual: false } : p))
+  // 本局第一次随机免费，之后每次算一次重 roll（取消英雄再随机也算）
+  slotStates[i].set((p) => (p.cid === cid ? { ...p, hero: h.id, manual: false, rolled: true, rerolls: (p.rerolls || 0) + (p.rolled ? 1 : 0) } : p))
   setTimeout(() => toast(`随机到：${h.cn}`), SPIN_MS)
 }
 function rollAll() {
@@ -182,7 +186,7 @@ function rollAll() {
       const h = pickRandom(pool)
       taken.add(h.id)
       done++
-      sets.push(() => slotStates[i].set((p) => (p.cid === s.cid ? { ...p, hero: h.id, manual: false } : p)))
+      sets.push(() => slotStates[i].set((p) => (p.cid === s.cid ? { ...p, hero: h.id, manual: false, rolled: true, rerolls: 0 } : p))) // 全队随机 = 新一局的第一次
     }
   }
   shuffle(sets).forEach((f) => f()) // 落下顺序随机
@@ -253,6 +257,7 @@ function recordRound() {
   if (!picks.length) { toast('还没人有英雄，先随机'); return }
   const round = { t: Date.now(), m: c.mode, b: c.bans, p: picks }
   hist.set((p) => [...(Array.isArray(p) ? p : []), round].slice(-120))
+  activeIdx().forEach((i) => { if (slot(i).rolled) slotStates[i].set((p) => ({ ...p, rolled: false, rerolls: 0 })) }) // 新一局，重 roll 次数归零
   toast(`已记录今晚第 ${allRounds().filter((r) => nightKey(r.t) === nightKey(Date.now())).length} 局`)
 }
 
@@ -320,6 +325,7 @@ function claim(i) {
 }
 function leave(i) { slotStates[i].set((p) => (p.cid === cid ? {} : p)) }
 function kick(i) {
+  if (!isHost()) { toast(cfg().host ? `只有房主 ${cfg().host.name} 能踢人` : '先认领房主，才能踢人'); return }
   if (kickArm !== i) { kickArm = i; render(); setTimeout(() => { if (kickArm === i) { kickArm = null; render() } }, 3000); return }
   kickArm = null
   slotStates[i].set({})
@@ -342,7 +348,9 @@ function clickHero(hero) {
   if (mi !== undefined && slot(mi).hero === hero.id) { slotStates[mi].set((p) => ({ ...p, hero: undefined })); return }
   const why = blockReason(hero)
   if (why) { toast(why); return }
-  slotStates[mi].set((p) => (p.cid === cid ? { ...p, hero: hero.id, manual: true } : p))
+  const s = slot(mi)
+  if (s.rolled && rerollsLeft(s) <= 0) { toast(`本局已重 roll ${MAX_REROLL} 次，不能再换英雄`); return }
+  slotStates[mi].set((p) => (p.cid === cid ? { ...p, hero: hero.id, manual: true, rolled: true, rerolls: (p.rerolls || 0) + (p.rolled ? 1 : 0) } : p))
 }
 function setCfg(patch) { cfgState.set((p) => ({ ...DEFAULT_CFG, ...p, ...patch })) }
 
@@ -356,7 +364,7 @@ function shuffleTeams() {
   toast(`已随机分队：${a.length} vs ${b.length}`)
 }
 function resetHeroes() {
-  activeIdx().forEach((i) => { if (slot(i).hero || slot(i).role) slotStates[i].set((p) => (p.cid ? { cid: p.cid, name: p.name } : {})) })
+  activeIdx().forEach((i) => { if (slot(i).hero || slot(i).role || slot(i).rolled) slotStates[i].set((p) => (p.cid ? { cid: p.cid, name: p.name } : {})) })
   toast('已清空所有人的英雄和职责')
 }
 
@@ -498,7 +506,14 @@ function drawTeams() {
     for (let p = 0; p < m.size; p++) html += slotHtml(t * 6 + p, m, online)
     html += '</div></div>'
   }
+  // 正在滚动/落定特效中的位置：内容没变就沿用旧节点，别人的操作或上下线引起的重画不会让动画重播、跳动
+  const keep = {}
+  for (const i of Object.keys(spins)) { const el = document.getElementById(`seat-${i}`); if (el) keep[i] = el }
   teams.innerHTML = html
+  for (const [i, old] of Object.entries(keep)) {
+    const now = document.getElementById(`seat-${i}`)
+    if (now && now.dataset.k === old.dataset.k) now.replaceWith(old)
+  }
 }
 
 /* ---------- 随机滚动动画：所有人看到的位置都先滚动再停 ---------- */
@@ -571,10 +586,11 @@ function slotHtml(i, m, online) {
     ? `<div class="roles">${opts.map(([rk, r]) => `<button class="${rk ? 'r-' + rk : ''}${(s.role || '') === rk ? ' on' : ''}" data-act="role" data-role="${rk}" data-i="${i}" title="${r.cn}">${roleIcon(rk)}</button>`).join('')}</div>`
     : s.role ? `<div class="roletag r-${s.role}">${roleIcon(s.role)}${ROLES[s.role].cn}</div>` : `<div class="roletag" style="color:var(--muted)">${m.roleLock ? '职责未定' : `${roleIcon('')}任意`}</div>`
   const acts = spectator ? '' : me
-    ? `<button class="btn primary small" data-act="roll" data-i="${i}"><span>🎲 随机</span></button><button class="btn ghost small" data-act="leave" data-i="${i}"><span>离开</span></button>`
-    : `<button class="btn ghost small" data-act="kick" data-i="${i}"><span>${kickArm === i ? '确认踢出？' : '踢出'}</span></button>`
+    ? `<button class="btn primary small${s.rolled && rerollsLeft(s) <= 0 ? ' locked' : ''}" data-act="roll" data-i="${i}" title="每局最多重 roll ${MAX_REROLL} 次"><span>🎲 ${s.rolled ? `重roll ${rerollsLeft(s)}` : '随机'}</span></button><button class="btn ghost small" data-act="leave" data-i="${i}"><span>离开</span></button>`
+    : isHost() ? `<button class="btn ghost small" data-act="kick" data-i="${i}"><span>${kickArm === i ? '确认踢出？' : '踢出'}</span></button>` : ''
   // 名字放在框外正下方
-  return `<div class="seat" id="seat-${i}"><div class="slot taken${me ? ' me' : ''}${spin ? ' spinning' : ''}${flash ? ' flash' : ''}">${pick}${roles}<div class="acts">${acts}</div></div><div class="seatname${me ? ' me' : ''}"><span class="dot${online.has(s.cid) ? ' on' : ''}"></span><span>${esc(s.name)}${me ? '（我）' : ''}</span></div></div>`
+  const k = [s.cid, s.hero, s.role, s.rerolls, online.has(s.cid), kickArm === i, isHost(), spin ? 's' + spinIdx(i).f : flash ? 'f' : ''].join('|')
+  return `<div class="seat" id="seat-${i}" data-k="${esc(k)}"><div class="slot taken${me ? ' me' : ''}${spin ? ' spinning' : ''}${flash ? ' flash' : ''}">${pick}${roles}<div class="acts">${acts}</div></div><div class="seatname${me ? ' me' : ''}"><span class="dot${online.has(s.cid) ? ' on' : ''}"></span><span>${esc(s.name)}${me ? '（我）' : ''}</span></div></div>`
 }
 
 let toastT
