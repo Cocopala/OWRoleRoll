@@ -99,3 +99,7 @@ button { font: inherit; color: inherit; }
   .grid { grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); }
   .slots { grid-template-columns: 1fr 1fr; }
 }
+
+.slot.flash { animation: flash .9s ease-out; }
+@keyframes flash { 0% { box-shadow: 0 0 0 3px var(--accent); transform: scale(1.04); } 100% { box-shadow: none; transform: none; } }
+.slot .roles .btn.on:not([class*="r-"]) { background: var(--accent); border-color: var(--accent); color: #141821; }

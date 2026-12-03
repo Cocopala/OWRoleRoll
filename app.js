@@ -12,7 +12,7 @@ const MODES = {
 }
 const ROLE_CAP = { tank: 1, damage: 2, support: 2 }
 const SLOT_COUNT = 12 // 槽位编号 = 队伍*6 + 位置；切模式不丢人
-const DEFAULT_CFG = { mode: 'q5', noDup: true, banOn: false, bans: [] }
+const DEFAULT_CFG = { mode: 'q5', banOn: false, bans: [] }
 
 const $ = (id) => document.getElementById(id)
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
@@ -117,11 +117,50 @@ function blockReason(hero) {
     if (!me.role) return '先在你的位置上选职责（进游戏确定后再选）'
     if (me.role !== hero.role) return `你的职责是${ROLES[me.role].cn}，只能选${ROLES[me.role].cn}英雄`
   }
-  if (c.noDup) {
-    const mate = activeIdx().find((i) => i !== mi && teamOf(i) === teamOf(mi) && slot(i).hero === hero.id)
-    if (mate !== undefined) return `${slot(mate).name} 已选 ${hero.cn}`
-  }
+  const mate = activeIdx().find((i) => i !== mi && teamOf(i) === teamOf(mi) && slot(i).hero === hero.id)
+  if (mate !== undefined) return `${slot(mate).name} 已选 ${hero.cn}`
   return ''
+}
+
+// 某位置可随机的英雄池：职责内、未禁、队友没用（exclude 为本轮已分配的）
+function poolFor(i, taken) {
+  const c = cfg(), s = slot(i)
+  return HEROES.filter((h) => (!s.role || h.role === s.role) && !(c.banOn && c.bans.includes(h.id)) && !taken.has(h.id))
+}
+const pickRandom = (arr) => arr[Math.floor(Math.random() * arr.length)]
+const teamTaken = (i) => new Set(activeIdx().filter((j) => j !== i && teamOf(j) === teamOf(i)).map((j) => slot(j).hero).filter(Boolean))
+
+function rollMe(i) {
+  const s = slot(i)
+  if (mode().roleLock && !s.role) { toast('先选职责，再随机'); return }
+  let pool = poolFor(i, teamTaken(i))
+  if (pool.length > 1 && s.hero) pool = pool.filter((h) => h.id !== s.hero)
+  if (!pool.length) { toast('这个职责没有可随机的英雄了'); return }
+  const h = pickRandom(pool)
+  slotStates[i].set((p) => (p.cid === cid ? { ...p, hero: h.id } : p))
+  toast(`随机到：${h.cn}`)
+}
+// 全队一起重新随机，同队不重复
+function rollAll() {
+  const m = mode(), idx = activeIdx()
+  let skipped = 0, done = 0
+  for (let t = 0; t < m.teams; t++) {
+    const seats = idx.filter((i) => teamOf(i) === t && slot(i).cid)
+    for (let k = seats.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [seats[k], seats[j]] = [seats[j], seats[k]] }
+    const taken = new Set()
+    for (const i of seats) {
+      const s = slot(i)
+      if (m.roleLock && !s.role) { skipped++; continue }
+      const pool = poolFor(i, taken)
+      if (!pool.length) { skipped++; continue }
+      const h = pickRandom(pool)
+      taken.add(h.id)
+      done++
+      slotStates[i].set((p) => (p.cid === s.cid ? { ...p, hero: h.id } : p))
+    }
+  }
+  if (!done && !skipped) toast('还没有人入座')
+  else toast(skipped ? `已随机 ${done} 人，${skipped} 人还没选职责` : `已为 ${done} 人随机英雄`)
 }
 
 /* ---------- 操作 ---------- */
@@ -137,6 +176,7 @@ function kick(i) {
   slotStates[i].set({})
 }
 function setRole(i, role) {
+  if (!mode().roleLock || !role) { slotStates[i].set((p) => (p.cid !== cid ? p : { ...p, role: role || undefined, hero: role && p.hero && HERO_BY_ID[p.hero]?.role !== role ? undefined : p.hero })); return }
   const used = activeIdx().filter((j) => j !== i && teamOf(j) === teamOf(i) && slot(j).role === role).length
   if (used >= ROLE_CAP[role]) { toast(`${ROLES[role].cn}位置已满（${ROLE_CAP[role]}个）`); return }
   slotStates[i].set((p) => {
@@ -183,7 +223,7 @@ function resetHeroes() {
 function bindBar() {
   $('modes').innerHTML = Object.entries(MODES).map(([k, m]) => `<button class="btn" data-mode="${k}">${m.label}</button>`).join('')
   $('modes').onclick = (e) => { const k = e.target.closest('[data-mode]')?.dataset.mode; if (k) setCfg({ mode: k }) }
-  $('noDup').onchange = (e) => setCfg({ noDup: e.target.checked })
+  $('rollAll').onclick = rollAll
   $('banOn').onchange = (e) => { setCfg({ banOn: e.target.checked }); if (!e.target.checked) banEditing = false; render() }
   $('banEdit').onclick = () => { banEditing = !banEditing; render() }
   $('shuffle').onclick = shuffleTeams
@@ -196,6 +236,7 @@ function bindBar() {
     else if (act === 'leave') leave(i)
     else if (act === 'kick') kick(i)
     else if (act === 'role') setRole(i, b.dataset.role)
+    else if (act === 'roll') rollMe(i)
   }
 }
 
@@ -212,7 +253,6 @@ function draw() {
 
   // 顶栏
   for (const b of $('modes').children) b.classList.toggle('on', b.dataset.mode === c.mode)
-  $('noDup').checked = !!c.noDup
   $('banOn').checked = !!c.banOn
   $('banEdit').hidden = !c.banOn
   if (!c.banOn) banEditing = false
@@ -222,7 +262,7 @@ function draw() {
   const banner = $('banner')
   if (banEditing) { banner.hidden = false; banner.textContent = '禁选模式：点上方英雄即禁用 / 解禁，所有人同步。完成后点“完成禁选”。' }
   else if (mi === undefined) { banner.hidden = false; banner.textContent = '先在下方点“认领”占一个位置，然后再选英雄。' }
-  else if (m.roleLock && !slot(mi).role) { banner.hidden = false; banner.textContent = '职责锁定模式：进游戏确定职责后，在你的位置上点职责，再选英雄。' }
+  else if (m.roleLock && !slot(mi).role) { banner.hidden = false; banner.textContent = '进游戏确定职责后，在你的位置上点职责，再点“🎲 随机”。' }
   else banner.hidden = true
 
   // 谁选了哪个英雄
@@ -259,21 +299,24 @@ function draw() {
   $('lobby').innerHTML = idle.length ? `未入座：${idle.join('、')}` : ''
 }
 
+const lastHero = {}
 function slotHtml(i, m, online) {
   const s = slot(i)
+  if (!s.cid) delete lastHero[i]
   if (!s.cid) return `<div class="slot"><div class="pick none">空位</div><div class="acts"><button class="btn primary small" data-act="claim" data-i="${i}">认领</button></div></div>`
   const me = s.cid === cid
   const h = s.hero && HERO_BY_ID[s.hero]
   const pick = h ? `<div class="pick r-${h.role}" style="color:var(--c)">${esc(h.cn)}${h.cn !== h.en ? `<small>${esc(h.en)}</small>` : ''}</div>` : `<div class="pick none">${me ? '点上方英雄选择' : '未选英雄'}</div>`
   let roles = ''
-  if (m.roleLock) {
-    if (me) roles = `<div class="roles">${Object.entries(ROLES).map(([rk, r]) => `<button class="btn r-${rk}${s.role === rk ? ' on' : ''}" data-act="role" data-role="${rk}" data-i="${i}">${r.cn}</button>`).join('')}</div>`
-    else roles = s.role ? `<div class="roletag r-${s.role}">${ROLES[s.role].cn}</div>` : `<div class="roletag" style="color:var(--muted)">职责未定</div>`
-  }
+  const opts = [...(m.roleLock ? [] : [['', { cn: '任意' }]]), ...Object.entries(ROLES)]
+  if (me) roles = `<div class="roles">${opts.map(([rk, r]) => `<button class="btn${rk ? ' r-' + rk : ''}${(s.role || '') === rk ? ' on' : ''}" data-act="role" data-role="${rk}" data-i="${i}">${r.cn}</button>`).join('')}</div>`
+  else roles = s.role ? `<div class="roletag r-${s.role}">${ROLES[s.role].cn}</div>` : `<div class="roletag" style="color:var(--muted)">${m.roleLock ? '职责未定' : '任意职责'}</div>`
   const acts = me
-    ? `<button class="btn small" data-act="leave" data-i="${i}">离开位置</button>`
+    ? `<button class="btn primary small" data-act="roll" data-i="${i}">🎲 随机</button><button class="btn small ghost" data-act="leave" data-i="${i}">离开</button>`
     : `<button class="btn small ghost" data-act="kick" data-i="${i}">${kickArm === i ? '确认踢出？' : '踢出'}</button>`
-  return `<div class="slot taken${me ? ' me' : ''}">${pick}<div class="name"><span class="dot${online.has(s.cid) ? ' on' : ''}"></span><span>${esc(s.name)}${me ? '（我）' : ''}</span></div>${roles}<div class="acts">${acts}</div></div>`
+  const flash = s.hero && lastHero[i] !== undefined && lastHero[i] !== s.hero
+  lastHero[i] = s.hero || ''
+  return `<div class="slot taken${me ? ' me' : ''}${flash ? ' flash' : ''}">${pick}<div class="name"><span class="dot${online.has(s.cid) ? ' on' : ''}"></span><span>${esc(s.name)}${me ? '（我）' : ''}</span></div>${roles}<div class="acts">${acts}</div></div>`
 }
 
 let toastT
