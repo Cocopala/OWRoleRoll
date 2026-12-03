@@ -553,12 +553,8 @@ function tickSpins() {
     const el = document.getElementById(`seat-${i}`); if (el) el.outerHTML = slotHtml(i, mode(), onlineCids())
   }
 }
-// 落定特效：光圈 + 爆开的碎片
-// 落定特效：残影 + 闪电
-// 两圈锯齿电弧环绕头像
-const arc = (r, n, jit, seed) => Array.from({ length: n + 1 }, (_, k) => { const a = (k / n) * Math.PI * 2, d = r + (k % 2 ? jit : -jit) * (((k * seed) % 5) / 4 + 0.4); return `${(Math.cos(a) * d).toFixed(1)},${(Math.sin(a) * d).toFixed(1)}` }).join(' ')
-const BOLTS = `<svg class="zap" viewBox="-60 -60 120 120" aria-hidden="true"><polyline points="${arc(44, 36, 4, 3)}"/><polyline points="${arc(50, 28, 5, 7)}"/></svg>`
-const landFx = (h) => `<span class="ghosts">${img(h, 'big')}${img(h, 'big')}${img(h, 'big')}</span>${BOLTS}`
+// 落定特效：残影（辉光扫过在 CSS 里）
+const landFx = (h) => `<span class="ghosts">${img(h, 'big')}${img(h, 'big')}${img(h, 'big')}</span>`
 
 // 头像（暴雪官方 CDN），加载失败时显示首字
 const img = (h, cls = '') => h.img ? `<span class="ph ${cls}"><img src="${h.img}" alt=""${cls ? '' : ' loading="lazy"'} referrerpolicy="no-referrer" onerror="this.remove()"><em>${esc(h.cn.slice(0, 1))}</em></span>` : `<span class="ph ${cls}"><em>${esc(h.cn.slice(0, 1))}</em></span>`

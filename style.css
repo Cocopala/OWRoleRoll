@@ -256,11 +256,11 @@ div.ph.big { display: grid; place-items: center; color: var(--muted); font-weigh
 .ghosts .ph.big:nth-child(2) { animation-delay: .64s; }
 .ghosts .ph.big:nth-child(3) { animation-delay: .68s; }
 @keyframes ghost { 0% { opacity: .55; transform: scale(1.6); filter: brightness(1.6) saturate(1.4); } 100% { opacity: 0; transform: scale(1.05); } }
-.slot .zap { position: absolute; left: 50%; top: 32px; width: 132px; height: 132px; margin: -66px 0 0 -66px; pointer-events: none; z-index: 6; overflow: visible; opacity: 0; animation: zapon .5s .8s both; }
-.slot .zap polyline { fill: none; stroke: #f2fbff; stroke-width: 1.3; stroke-linejoin: bevel; filter: drop-shadow(0 0 2px #59c8ff) drop-shadow(0 0 5px #1f8fff); }
-.slot .zap polyline + polyline { stroke: #2fa8ff; stroke-width: 1.2; animation: spinr .5s .8s linear both; transform-origin: 0 0; }
-@keyframes spinr { to { transform: rotate(-40deg); } }
-@keyframes zapon { 0% { opacity: 0; transform: scale(.85) rotate(0); } 12% { opacity: 1; } 30% { opacity: .35; } 45% { opacity: 1; transform: scale(1) rotate(12deg); } 65% { opacity: .5; } 80% { opacity: .9; } 100% { opacity: 0; transform: scale(1.06) rotate(20deg); } }
+/* 落定之后：一道蓝白辉光斜扫过头像 */
+.slot.flash .pickrow > .ph.big::after { content: ""; position: absolute; inset: -20%; z-index: 3; pointer-events: none;
+  background: linear-gradient(115deg, transparent 35%, rgba(160,225,255,.55) 45%, rgba(255,255,255,.95) 50%, rgba(160,225,255,.55) 55%, transparent 65%);
+  transform: translateX(-110%); animation: sweep .6s .82s ease-in-out both; }
+@keyframes sweep { to { transform: translateX(110%); } }
 /* 随机最后两下：淡入 */
 .slot .pickrow.soft > .ph.big, .slot .pickrow.soft .pick { animation: softin .32s ease-out both; }
 @keyframes softin { 0% { opacity: 0; transform: scale(.94); } 100% { opacity: 1; transform: none; } }

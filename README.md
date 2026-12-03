@@ -15,3 +15,8 @@
 - 本地测试：`python3 -m http.server`，打开 `?local=1` 用同一浏览器多标签模拟多人
 
 英雄头像直接引用暴雪官方 CDN（不转存），仅供朋友间非商业使用。Overwatch 是 Blizzard Entertainment 的商标，本项目与其无关。
+
+## 开源协议
+
+本项目代码采用 [MIT License](LICENSE)，可自由使用、修改、分发，保留版权声明即可。
+不包含在内：守望先锋英雄名称与头像（© Blizzard Entertainment）、`vendor/trystero.js`（Trystero，MIT）、来自 [RollW](https://github.com/Ayay6/RollW) 的英雄数据（遵循原项目条款）。
