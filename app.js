@@ -524,11 +524,14 @@ function detectSpins(idx) {
 }
 const LAND_GAP = 480
 const spinning = (i) => spins[i] && Date.now() < spins[i].end
-function spinFrame(i) {
+function spinIdx(i) {
   const sp = spins[i], dur = sp.end - sp.start, p = Math.min(1, (Date.now() - sp.start) / dur)
-  const f = Math.floor(SPIN_STEPS * (dur / SPIN_MS) * (1 - Math.pow(1 - p, 3))) // 先快后慢
-  return sp.pool[f % sp.pool.length]
+  const total = Math.floor(SPIN_STEPS * (dur / SPIN_MS))
+  return { f: Math.floor(total * (1 - Math.pow(1 - p, 3))), total } // 先快后慢
 }
+function spinFrame(i) { const sp = spins[i]; return sp.pool[spinIdx(i).f % sp.pool.length] }
+// 最后几下切换慢，用淡入代替硬切
+const spinSoft = (i) => { const { f, total } = spinIdx(i); return f >= total - 2 }
 const FLASH_MS = 1600
 function tickSpins() {
   const now = Date.now()
@@ -543,11 +546,18 @@ function tickSpins() {
   if (!Object.keys(spins).length) { clearInterval(spinTick); spinTick = 0 }
   if (landed) render()
   // 只重画还在滚的位置，不打断刚落定的特效
-  else for (const i of rolling) { const el = document.getElementById(`seat-${i}`); if (el) el.outerHTML = slotHtml(i, mode(), onlineCids()) }
+  else for (const i of rolling) {
+    const f = spinIdx(i).f
+    if (spins[i].f === f) continue // 画面没换就不重画，淡入动画才不会被打断
+    spins[i].f = f
+    const el = document.getElementById(`seat-${i}`); if (el) el.outerHTML = slotHtml(i, mode(), onlineCids())
+  }
 }
 // 落定特效：光圈 + 爆开的碎片
 // 落定特效：残影 + 闪电
-const BOLTS = '<svg class="zap" viewBox="-60 -60 120 120" aria-hidden="true"><polyline points="-8,-34 -16,-44 -10,-48 -22,-60"/><polyline points="30,-14 42,-20 44,-12 58,-22"/><polyline points="32,22 40,34 34,38 46,54"/><polyline points="-30,18 -42,22 -40,30 -56,36"/><polyline points="12,-36 16,-48 24,-46 26,-60"/><polyline points="-34,-14 -46,-10 -48,-18 -60,-14"/></svg>'
+// 两圈锯齿电弧环绕头像
+const arc = (r, n, jit, seed) => Array.from({ length: n + 1 }, (_, k) => { const a = (k / n) * Math.PI * 2, d = r + (k % 2 ? jit : -jit) * (((k * seed) % 5) / 4 + 0.4); return `${(Math.cos(a) * d).toFixed(1)},${(Math.sin(a) * d).toFixed(1)}` }).join(' ')
+const BOLTS = `<svg class="zap" viewBox="-60 -60 120 120" aria-hidden="true"><polyline points="${arc(44, 36, 4, 3)}"/><polyline points="${arc(50, 28, 5, 7)}"/></svg>`
 const landFx = (h) => `<span class="ghosts">${img(h, 'big')}${img(h, 'big')}${img(h, 'big')}</span>${BOLTS}`
 
 // 头像（暴雪官方 CDN），加载失败时显示首字
@@ -561,7 +571,7 @@ function slotHtml(i, m, online) {
   const spin = spinning(i)
   const h = spin ? spinFrame(i) : s.hero && HERO_BY_ID[s.hero]
   const flash = !spin && spins[i]?.landed
-  const pick = h ? `<div class="pickrow r-${h.role}">${img(h, 'big')}${flash ? landFx(h) : ''}<div class="pick" style="color:var(--c)">${esc(h.cn)}<small>${h.cn !== h.en ? esc(h.en) : '&nbsp;'}</small></div></div>` : `<div class="pickrow"><div class="ph big">?</div><div class="pick none">${me ? '点“🎲 随机”或上方英雄' : '未选英雄'}</div></div>`
+  const pick = h ? `<div class="pickrow r-${h.role}${spin && spinSoft(i) ? ' soft' : ''}">${img(h, 'big')}${flash ? landFx(h) : ''}<div class="pick" style="color:var(--c)">${esc(h.cn)}<small>${h.cn !== h.en ? esc(h.en) : '&nbsp;'}</small></div></div>` : `<div class="pickrow"><div class="ph big">?</div><div class="pick none">${me ? '点“🎲 随机”或上方英雄' : '未选英雄'}</div></div>`
   const roles = me
     ? `<div class="roles">${opts.map(([rk, r]) => `<button class="${rk ? 'r-' + rk : ''}${(s.role || '') === rk ? ' on' : ''}" data-act="role" data-role="${rk}" data-i="${i}" title="${r.cn}">${roleIcon(rk)}</button>`).join('')}</div>`
     : s.role ? `<div class="roletag r-${s.role}">${roleIcon(s.role)}${ROLES[s.role].cn}</div>` : `<div class="roletag" style="color:var(--muted)">${m.roleLock ? '职责未定' : `${roleIcon('')}任意`}</div>`
