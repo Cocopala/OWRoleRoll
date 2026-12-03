@@ -282,7 +282,7 @@ div.ph.big { display: grid; place-items: center; color: var(--muted); font-weigh
 .recbtn { position: absolute; inset: 0; display: block; width: 100%; height: 100%; padding: 0; border: 0; cursor: pointer; background: var(--accent); color: #fff;
   transform: skewX(-12deg); border-radius: 4px; box-shadow: 0 0 0 3px #fff, 0 6px 18px rgba(249,158,26,.45);
   font-family: var(--head); font-weight: 800; font-size: 24px; letter-spacing: 2px; overflow: hidden; transition: transform .1s, background .15s; }
-.recbtn > span { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 10px; transform: skewX(12deg); }
+.recbtn > span { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 10px; line-height: 1; transform: skewX(12deg) translateY(2px); }
 .recbtn .owi { width: 26px; height: 26px; }
 .recbtn:hover { background: #ffad33; transform: skewX(-12deg) scale(1.04); }
 .recbtn:active { transform: skewX(-12deg) scale(.97); }
