@@ -12,7 +12,7 @@ const MODES = {
 }
 const ROLE_CAP = { tank: 1, damage: 2, support: 2 }
 const SLOT_COUNT = 12 // 槽位编号 = 队伍*6 + 位置；切模式不丢人
-const DEFAULT_CFG = { mode: 'q5', banCount: 2, bans: [], phase: 'pick', voteId: '' }
+const DEFAULT_CFG = { mode: 'q5', banCount: 2, bans: [], phase: 'pick', voteId: '', host: null }
 const DEFAULT_ROOM = 'MAIN'
 
 const $ = (id) => document.getElementById(id)
@@ -34,6 +34,9 @@ const shuffle = (arr) => { for (let k = arr.length - 1; k > 0; k--) { const j = 
 let cid = ss.get('ow.cid')
 if (!cid) { cid = rid(); ss.set('ow.cid', cid) }
 let myName = store.get('ow.name') || ''
+// 房主凭证存在本机，关掉网页再打开仍是房主
+let hostKey = store.get('ow.hostKey')
+if (!hostKey) { hostKey = rid() + rid(); store.set('ow.hostKey', hostKey) }
 let spectator = false
 let roomCode = ''
 
@@ -49,7 +52,7 @@ function showJoin() {
   $('nameIn').focus()
   const go = (watch) => {
     const name = $('nameIn').value.trim()
-    if (!watch && !name) { toast('先输入你的游戏 ID'); $('nameIn').focus(); return }
+    if (!watch && !name) { toast('先输入游戏 ID 或昵称'); $('nameIn').focus(); return }
     spectator = watch
     if (!watch) { myName = name; store.set('ow.name', name) }
     roomCode = cleanCode(params.get('r')) || DEFAULT_ROOM
@@ -113,6 +116,7 @@ const mySlotIdx = () => (spectator ? undefined : activeIdx().find((i) => slot(i)
 const onlinePeople = () => Object.values(presence.getAll()).filter((v) => v && v.cid)
 const onlineCids = () => new Set(onlinePeople().map((v) => v.cid))
 const isBanned = (id) => cfg().bans.includes(id)
+const isHost = () => !spectator && cfg().host?.key === hostKey
 
 function blockReason(hero) {
   const m = mode(), mi = mySlotIdx()
@@ -338,7 +342,17 @@ function resetHeroes() {
 
 function bindBar() {
   $('modes').innerHTML = Object.entries(MODES).map(([k, m]) => `<button class="btn" data-mode="${k}"><span>${m.label}</span></button>`).join('')
-  $('modes').onclick = (e) => { const k = e.target.closest('[data-mode]')?.dataset.mode; if (k && !spectator) setCfg({ mode: k }) }
+  $('modes').onclick = (e) => {
+    const k = e.target.closest('[data-mode]')?.dataset.mode
+    if (!k || spectator) return
+    if (!isHost()) { toast(cfg().host ? `只有房主 ${cfg().host.name} 能改模式` : '先认领房主，才能改模式'); return }
+    setCfg({ mode: k })
+  }
+  $('hostbox').onclick = (e) => {
+    const a = e.target.closest('[data-act]')?.dataset.act
+    if (a === 'claimHost') cfgState.set((p) => { const c = { ...DEFAULT_CFG, ...p }; return c.host ? c : { ...c, host: { key: hostKey, name: myName } } })
+    else if (a === 'releaseHost') cfgState.set((p) => { const c = { ...DEFAULT_CFG, ...p }; return c.host?.key === hostKey ? { ...c, host: null } : c })
+  }
   $('banCount').onclick = (e) => { const n = +e.target.closest('[data-n]')?.dataset.n; if (n) setCfg({ banCount: n }) }
   $('voteBtn').onclick = () => (cfg().phase === 'vote' ? endVote() : startVote())
   $('rollAll').onclick = rollAll
@@ -379,7 +393,12 @@ function draw() {
   const tonight = (hist.get() || []).filter((r) => nightKey(r.t) === nightKey(Date.now())).length
   $('statsBtn').firstElementChild.textContent = `📊 统计${tonight ? `（今晚 ${tonight} 局）` : ''}`
 
-  for (const b of $('modes').children) b.classList.toggle('on', b.dataset.mode === c.mode)
+  for (const b of $('modes').children) { b.classList.toggle('on', b.dataset.mode === c.mode); b.classList.toggle('locked', !isHost()) }
+  $('hostbox').innerHTML = c.host
+    ? isHost()
+      ? `<span class="hosttag me">👑 我是房主</span><button class="btn ghost small" data-act="releaseHost"><span>释放房主</span></button>`
+      : `<span class="hosttag">👑 房主：${esc(c.host.name)}</span>`
+    : spectator ? '<span class="hosttag none">👑 暂无房主</span>' : '<button class="btn primary small" data-act="claimHost"><span>👑 认领房主</span></button>'
   for (const b of $('banCount').children) b.classList.toggle('on', +b.dataset.n === c.banCount)
   $('actions').hidden = spectator
   $('voteBtn').firstElementChild.textContent = voting ? '🗳 结束投票' : '🗳 禁选投票'
