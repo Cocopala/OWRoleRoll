@@ -1,4 +1,6 @@
-# OW 组队选人
+# OW Role Roll
+
+> 🎲 **致谢：灵感与英雄数据（含头像地址、中文名）来自群友 CAPABARA 的 [RollW](https://github.com/Ayay6/RollW)。**
 
 和朋友一起实时认领位置、定职责、选英雄的小网页（最多 12 人）。
 
@@ -12,4 +14,4 @@
 - 英雄名单在 `heroes.js`，新英雄加一行即可
 - 本地测试：`python3 -m http.server`，打开 `?local=1` 用同一浏览器多标签模拟多人
 
-英雄名称仅作文字展示，不使用暴雪官方美术素材。Overwatch 是 Blizzard Entertainment 的商标，本项目与其无关。
+英雄头像直接引用暴雪官方 CDN（不转存），仅供朋友间非商业使用。Overwatch 是 Blizzard Entertainment 的商标，本项目与其无关。

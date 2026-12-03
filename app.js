@@ -38,7 +38,7 @@ let spectator = false
 let roomCode = ''
 
 let room, cfgState, slotStates, presence, votes, hist
-let kickArm = null, clearArm = false
+let kickArm = null, delArm = false, statsNight = ''
 
 /* ---------- 首页 ---------- */
 function cleanCode(s) { return (s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12) }
@@ -81,14 +81,15 @@ function enter() {
   hist = room.makeState('hist', [], { maxBytes: 65536 }) // Trystero 上限 64KB，约 120 局
 
   for (const s of [cfgState, presence, votes, ...slotStates]) s.onChange(render)
-  hist.onChange((v) => { if (Array.isArray(v) && v.length) store.set(`ow.hist.${roomCode}`, JSON.stringify(v)); render(); if (!$('stats').hidden) drawStats() })
+  hist.onChange((v) => { archiveMerge(v); render(); if (!$('stats').hidden) drawStats() })
   room.onUserJoin(render)
   room.onUserLeave(render)
 
   // 如果大家都离开过，房间记录会丢；用本机备份补回
   setTimeout(() => {
     if ((hist.get() || []).length) return
-    try { const local = JSON.parse(store.get(`ow.hist.${roomCode}`) || '[]'); if (local.length) hist.set((p) => ((p || []).length ? p : local)) } catch {}
+    const local = archive().slice(-120)
+    if (local.length) hist.set((p) => ((p || []).length ? p : local))
   }, 6000)
 
   // 刷新后改了 ID，同步到自己的位置
@@ -142,7 +143,7 @@ function rollMe(i) {
   if (!pool.length) { toast('这个职责没有可随机的英雄了'); return }
   const h = pickRandom(pool)
   slotStates[i].set((p) => (p.cid === cid ? { ...p, hero: h.id } : p))
-  toast(`随机到：${h.cn}`)
+  setTimeout(() => toast(`随机到：${h.cn}`), SPIN_MS)
 }
 function rollAll() {
   if (cfg().phase === 'vote') { toast('先结束禁选投票'); return }
@@ -162,7 +163,7 @@ function rollAll() {
     }
   }
   if (!done && !skipped) toast('还没有人入座')
-  else toast(skipped ? `已随机 ${done} 人，${skipped} 人还没选职责` : `已为 ${done} 人随机英雄`)
+  else if (skipped) toast(`已随机 ${done} 人，${skipped} 人还没选职责`)
 }
 
 /* ---------- 禁选投票 ---------- */
@@ -203,6 +204,24 @@ function endVote() {
 }
 
 /* ---------- 记录与统计 ---------- */
+// 本机永久存档（房间状态只留最近约 120 局），按时间去重合并
+const archiveKey = () => `ow.archive.${roomCode}`
+function archive() { try { return JSON.parse(store.get(archiveKey()) || '[]') } catch { return [] } }
+function archiveMerge(list) {
+  if (!Array.isArray(list) || !list.length) return
+  const map = new Map(archive().map((r) => [r.t, r]))
+  for (const r of list) map.set(r.t, r)
+  store.set(archiveKey(), JSON.stringify([...map.values()].sort((a, b) => a.t - b.t)))
+}
+function allRounds() {
+  const map = new Map(archive().map((r) => [r.t, r]))
+  for (const r of hist.get() || []) map.set(r.t, r)
+  return [...map.values()].sort((a, b) => a.t - b.t)
+}
+// 早上 6 点前算前一晚
+const nightKey = (t) => { const d = new Date(t - 6 * 3600e3); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+const nightLabel = (k) => { const [y, m, d] = k.split('-').map(Number); return `${m}月${d}日 周${'日一二三四五六'[new Date(y, m - 1, d).getDay()]}` }
+
 function recordRound() {
   const m = mode(), c = cfg()
   const picks = activeIdx().map((i) => ({ i, s: slot(i) })).filter(({ s }) => s.cid && s.hero)
@@ -210,14 +229,20 @@ function recordRound() {
   if (!picks.length) { toast('还没人有英雄，先随机'); return }
   const round = { t: Date.now(), m: c.mode, b: c.bans, p: picks }
   hist.set((p) => [...(Array.isArray(p) ? p : []), round].slice(-120))
-  toast(`已记录第 ${(hist.get() || []).length} 局`)
+  toast(`已记录今晚第 ${allRounds().filter((r) => nightKey(r.t) === nightKey(Date.now())).length} 局`)
 }
 
 function drawStats() {
   // 展开紧凑格式
-  const rounds = (hist.get() || []).map((r) => ({ ...r, p: r.p.map((x) => (Array.isArray(x) ? { n: x[0], h: x[1], t: x[2], r: HERO_BY_ID[x[1]]?.role } : x)) }))
+  const all = allRounds()
   const body = $('statsBody')
-  if (!rounds.length) { body.innerHTML = '<div class="stats"><p class="empty">还没有记录。每局开打前点“✅ 记录本局”，这里就会统计。</p></div>'; return }
+  if (!all.length) { body.innerHTML = '<div class="stats"><p class="empty">还没有记录。每局开打前点“✅ 记录本局”，这里就会按晚统计。</p></div>'; return }
+  const nights = {}
+  for (const r of all) (nights[nightKey(r.t)] ||= []).push(r)
+  const keys = Object.keys(nights).sort().reverse()
+  if (!nights[statsNight]) statsNight = keys[0]
+  const tabs = `<div class="nights">${keys.map((k) => `<button class="${k === statsNight ? 'on' : ''}" data-night="${k}">${k === nightKey(Date.now()) ? '今晚 · ' : ''}${nightLabel(k)}<small>${nights[k].length} 局</small></button>`).join('')}</div>`
+  const rounds = nights[statsNight].map((r) => ({ ...r, p: r.p.map((x) => (Array.isArray(x) ? { n: x[0], h: x[1], t: x[2], r: HERO_BY_ID[x[1]]?.role } : x)) }))
   const fmt = (t) => new Date(t).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
   const players = {}, heroCount = {}
   for (const r of rounds) for (const p of r.p) {
@@ -231,7 +256,7 @@ function drawStats() {
   const topHeroes = Object.entries(heroCount).sort((a, b) => b[1] - a[1])
   const maxH = topHeroes[0]?.[1] || 1
   const plist = Object.values(players).sort((a, b) => b.games - a.games)
-  body.innerHTML = `<div class="stats">
+  body.innerHTML = `<div class="stats">${tabs}
     <div class="kpis">
       <div class="kpi"><b>${rounds.length}</b><span>局（${fmt(rounds[0].t)} 起）</span></div>
       <div class="kpi"><b>${plist.length}</b><span>位玩家</span></div>
@@ -248,15 +273,18 @@ function drawStats() {
     <table><tr><th>时间</th><th>模式</th><th>禁用</th><th>阵容</th></tr>
     ${rounds.slice().reverse().map((r) => `<tr><td>${fmt(r.t)}</td><td>${esc(MODES[r.m]?.label || r.m)}</td><td>${(r.b || []).map(hn).join('、') || '—'}</td><td>${r.p.map((p) => `<span style="color:${MODES[r.m]?.teams === 2 ? (p.t ? 'var(--teamB)' : 'var(--teamA)') : 'inherit'}">${esc(p.n)}</span>：${hn(p.h)}`).join('；')}</td></tr>`).join('')}
     </table>
-    ${spectator ? '' : `<p style="margin-top:16px"><button class="btn ghost small" id="clearHist"><span>${clearArm ? '再点一次确认清空' : '清空记录（开始新的一晚）'}</span></button></p>`}
+    ${spectator ? '' : `<p style="margin-top:16px"><button class="btn ghost small" id="delNight"><span>${delArm ? '再点一次确认删除' : `删除 ${nightLabel(statsNight)} 的记录`}</span></button></p>`}
   </div>`
-  const ch = $('clearHist')
-  if (ch) ch.onclick = () => {
-    if (!clearArm) { clearArm = true; drawStats(); setTimeout(() => { clearArm = false; if (!$('stats').hidden) drawStats() }, 3000); return }
-    clearArm = false
-    hist.set([])
-    store.set(`ow.hist.${roomCode}`, '[]')
-    toast('记录已清空')
+  body.querySelector('.nights').onclick = (e) => { const k = e.target.closest('[data-night]')?.dataset.night; if (k) { statsNight = k; delArm = false; drawStats() } }
+  const del = $('delNight')
+  if (del) del.onclick = () => {
+    if (!delArm) { delArm = true; drawStats(); setTimeout(() => { delArm = false; if (!$('stats').hidden) drawStats() }, 3000); return }
+    delArm = false
+    const k = statsNight
+    store.set(archiveKey(), JSON.stringify(archive().filter((r) => nightKey(r.t) !== k)))
+    hist.set((p) => (Array.isArray(p) ? p : []).filter((r) => nightKey(r.t) !== k))
+    toast(`已删除 ${nightLabel(k)} 的记录`)
+    drawStats()
   }
 }
 
@@ -348,8 +376,8 @@ function draw() {
   const n = Math.max(online.size, Object.keys(room.getUsers?.() || {}).length)
   $('net').textContent = n > 1 ? `在线 ${n} 人` : '已连接，等朋友加入…'
   $('net').classList.toggle('ok', n > 1)
-  const rounds = (hist.get() || []).length
-  $('statsBtn').firstElementChild.textContent = `📊 今晚统计${rounds ? `（${rounds} 局）` : ''}`
+  const tonight = (hist.get() || []).filter((r) => nightKey(r.t) === nightKey(Date.now())).length
+  $('statsBtn').firstElementChild.textContent = `📊 统计${tonight ? `（今晚 ${tonight} 局）` : ''}`
 
   for (const b of $('modes').children) b.classList.toggle('on', b.dataset.mode === c.mode)
   for (const b of $('banCount').children) b.classList.toggle('on', +b.dataset.n === c.banCount)
@@ -372,9 +400,10 @@ function draw() {
   banner.hidden = !bannerHtml
   banner.innerHTML = bannerHtml
 
-  // 谁选了哪个英雄 / 票数
+  detectSpins(idx)
+  // 谁选了哪个英雄 / 票数（滚动中的不剧透）
   const pickedBy = {}
-  idx.forEach((i) => { const s = slot(i); if (s.hero) (pickedBy[s.hero] ||= []).push({ name: s.name, team: teamOf(i) }) })
+  idx.forEach((i) => { const s = slot(i); if (s.hero && !spinning(i)) (pickedBy[s.hero] ||= []).push({ name: s.name, team: teamOf(i) }) })
   const { counts } = voting ? tally() : { counts: {} }
   const mine = voting ? myVote() : []
 
@@ -382,14 +411,25 @@ function draw() {
     const list = HEROES.filter((h) => h.role === rk)
     return `<div class="rolecol r-${rk}"><h3>${r.cn} <small>${r.en} · ${list.length}</small></h3><div class="grid">${list.map((h) => {
       const banned = isBanned(h.id)
-      const isMine = mi !== undefined && slot(mi).hero === h.id
+      const isMine = mi !== undefined && !spinning(mi) && slot(mi).hero === h.id
       const dim = !voting && !isMine && !banned && mi !== undefined && !!blockReason(h)
       const who = (pickedBy[h.id] || []).map((p) => `<span class="who ${m.teams === 2 ? (p.team ? 'b' : 'a') : ''}">${esc(p.name)}</span>`).join('')
       const vc = counts[h.id] ? `<span class="votes">${counts[h.id]}</span>` : ''
-      return `<button class="hero r-${rk}${banned ? ' banned' : ''}${isMine ? ' mine' : ''}${dim ? ' dim' : ''}${mine.includes(h.id) ? ' myvote' : ''}" data-hero="${esc(h.id)}" title="${esc(h.en)}"><span class="cn">${esc(h.cn)}</span>${h.cn !== h.en ? `<span class="en">${esc(h.en)}</span>` : ''}${who}${vc}</button>`
+      return `<button class="hero r-${rk}${banned ? ' banned' : ''}${isMine ? ' mine' : ''}${dim ? ' dim' : ''}${mine.includes(h.id) ? ' myvote' : ''}" data-hero="${esc(h.id)}" title="${esc(h.cn)} · ${esc(h.en)}">${img(h)}<span class="cn">${esc(h.cn)}</span>${who}${vc}</button>`
     }).join('')}</div></div>`
   }).join('')
 
+  drawTeams()
+
+  const seated = new Set(idx.map((i) => slot(i).cid).filter(Boolean))
+  const people = onlinePeople().filter((v) => !seated.has(v.cid))
+  const idle = people.filter((v) => !v.spec).map((v) => esc(v.name))
+  const watchers = people.filter((v) => v.spec).length
+  $('lobby').innerHTML = [idle.length ? `未入座：${idle.join('、')}` : '', watchers ? `👀 围观 ${watchers} 人` : ''].filter(Boolean).join('　')
+}
+
+function drawTeams() {
+  const m = mode(), online = onlineCids()
   const teams = $('teams')
   teams.classList.toggle('two', m.teams === 2)
   let html = ''
@@ -400,21 +440,51 @@ function draw() {
     html += '</div></div>'
   }
   teams.innerHTML = html
-
-  const seated = new Set(idx.map((i) => slot(i).cid).filter(Boolean))
-  const people = onlinePeople().filter((v) => !seated.has(v.cid))
-  const idle = people.filter((v) => !v.spec).map((v) => esc(v.name))
-  const watchers = people.filter((v) => v.spec).length
-  $('lobby').innerHTML = [idle.length ? `未入座：${idle.join('、')}` : '', watchers ? `👀 围观 ${watchers} 人` : ''].filter(Boolean).join('　')
 }
 
-const lastHero = {}
+/* ---------- 随机滚动动画：所有人看到的位置都先滚动再停 ---------- */
+const SPIN_MS = 1400, SPIN_STEPS = 18
+const lastHero = {}, spins = {}
+let spinTick = 0
+function detectSpins(idx) {
+  const now = Date.now()
+  for (const i of idx) {
+    const s = slot(i)
+    if (!s.cid) { delete lastHero[i]; delete spins[i]; continue }
+    const cur = s.hero || ''
+    if (cur && lastHero[i] !== undefined && lastHero[i] !== cur) {
+      const role = HERO_BY_ID[cur]?.role
+      const pool = shuffle(HEROES.filter((h) => h.role === role && h.id !== cur && !isBanned(h.id)))
+      spins[i] = { start: now, pool }
+    }
+    lastHero[i] = cur
+  }
+  if (Object.keys(spins).length && !spinTick) spinTick = setInterval(tickSpins, 60)
+}
+const spinning = (i) => spins[i] && Date.now() - spins[i].start < SPIN_MS
+function spinFrame(i) {
+  const sp = spins[i], p = Math.min(1, (Date.now() - sp.start) / SPIN_MS)
+  const f = Math.floor(SPIN_STEPS * (1 - Math.pow(1 - p, 3))) // 先快后慢
+  return sp.pool[f % sp.pool.length]
+}
+function tickSpins() {
+  const now = Date.now()
+  let ended = false
+  for (const i of Object.keys(spins)) if (now - spins[i].start >= SPIN_MS) { spins[i].done = (spins[i].done || 0) + 1; if (spins[i].done > 1) delete spins[i]; ended = true }
+  if (!Object.keys(spins).length) { clearInterval(spinTick); spinTick = 0 }
+  if (ended) render(); else drawTeams()
+}
+
+// 头像（暴雪官方 CDN），加载失败时显示首字
+const img = (h, cls = '') => h.img ? `<span class="ph ${cls}"><img src="${h.img}" alt=""${cls ? '' : ' loading="lazy"'} referrerpolicy="no-referrer" onerror="this.remove()"><em>${esc(h.cn.slice(0, 1))}</em></span>` : `<span class="ph ${cls}"><em>${esc(h.cn.slice(0, 1))}</em></span>`
+
 function slotHtml(i, m, online) {
   const s = slot(i)
-  if (!s.cid) { delete lastHero[i]; return `<div class="slot"><div class="pick none">空位</div><div class="acts">${spectator ? '' : `<button class="btn primary small" data-act="claim" data-i="${i}"><span>认领</span></button>`}</div></div>` }
+  if (!s.cid) { return `<div class="slot"><div class="pick none">空位</div><div class="acts">${spectator ? '' : `<button class="btn primary small" data-act="claim" data-i="${i}"><span>认领</span></button>`}</div></div>` }
   const me = s.cid === cid && !spectator
-  const h = s.hero && HERO_BY_ID[s.hero]
-  const pick = h ? `<div class="pick r-${h.role}" style="color:var(--c)">${esc(h.cn)}${h.cn !== h.en ? `<small>${esc(h.en)}</small>` : ''}</div>` : `<div class="pick none">${me ? '点“🎲 随机”或上方英雄' : '未选英雄'}</div>`
+  const spin = spinning(i)
+  const h = spin ? spinFrame(i) : s.hero && HERO_BY_ID[s.hero]
+  const pick = h ? `<div class="pickrow r-${h.role}">${img(h, 'big')}<div class="pick" style="color:var(--c)">${esc(h.cn)}${h.cn !== h.en ? `<small>${esc(h.en)}</small>` : ''}</div></div>` : `<div class="pickrow"><div class="ph big">?</div><div class="pick none">${me ? '点“🎲 随机”或上方英雄' : '未选英雄'}</div></div>`
   const opts = [...(m.roleLock ? [] : [['', { cn: '任意' }]]), ...Object.entries(ROLES)]
   const roles = me
     ? `<div class="roles">${opts.map(([rk, r]) => `<button class="${rk ? 'r-' + rk : ''}${(s.role || '') === rk ? ' on' : ''}" data-act="role" data-role="${rk}" data-i="${i}">${r.cn}</button>`).join('')}</div>`
@@ -422,9 +492,8 @@ function slotHtml(i, m, online) {
   const acts = spectator ? '' : me
     ? `<button class="btn primary small" data-act="roll" data-i="${i}"><span>🎲 随机</span></button><button class="btn ghost small" data-act="leave" data-i="${i}"><span>离开</span></button>`
     : `<button class="btn ghost small" data-act="kick" data-i="${i}"><span>${kickArm === i ? '确认踢出？' : '踢出'}</span></button>`
-  const flash = s.hero && lastHero[i] !== undefined && lastHero[i] !== s.hero
-  lastHero[i] = s.hero || ''
-  return `<div class="slot taken${me ? ' me' : ''}${flash ? ' flash' : ''}">${pick}<div class="name"><span class="dot${online.has(s.cid) ? ' on' : ''}"></span><span>${esc(s.name)}${me ? '（我）' : ''}</span></div>${roles}<div class="acts">${acts}</div></div>`
+  const flash = !spin && spins[i] && spins[i].done === 1
+  return `<div class="slot taken${me ? ' me' : ''}${spin ? ' spinning' : ''}${flash ? ' flash' : ''}">${pick}<div class="name"><span class="dot${online.has(s.cid) ? ' on' : ''}"></span><span>${esc(s.name)}${me ? '（我）' : ''}</span></div>${roles}<div class="acts">${acts}</div></div>`
 }
 
 let toastT
