@@ -78,7 +78,7 @@ function enter() {
   presence = room.makeUserState('who', { cid, name: myName, spec: spectator })
   presence.set({ cid, name: spectator ? '围观' : myName, spec: spectator })
   votes = room.makeUserState('vote', { id: '', heroes: [] })
-  hist = room.makeState('hist', [], { maxBytes: 500000 })
+  hist = room.makeState('hist', [], { maxBytes: 65536 }) // Trystero 上限 64KB，约 120 局
 
   for (const s of [cfgState, presence, votes, ...slotStates]) s.onChange(render)
   hist.onChange((v) => { if (Array.isArray(v) && v.length) store.set(`ow.hist.${roomCode}`, JSON.stringify(v)); render(); if (!$('stats').hidden) drawStats() })
@@ -206,15 +206,16 @@ function endVote() {
 function recordRound() {
   const m = mode(), c = cfg()
   const picks = activeIdx().map((i) => ({ i, s: slot(i) })).filter(({ s }) => s.cid && s.hero)
-    .map(({ i, s }) => ({ n: s.name, r: HERO_BY_ID[s.hero]?.role || s.role, h: s.hero, t: teamOf(i) }))
+    .map(({ i, s }) => [s.name, s.hero, teamOf(i)]) // 紧凑存储：[名字, 英雄, 队伍]
   if (!picks.length) { toast('还没人有英雄，先随机'); return }
   const round = { t: Date.now(), m: c.mode, b: c.bans, p: picks }
-  hist.set((p) => [...(Array.isArray(p) ? p : []), round].slice(-300))
+  hist.set((p) => [...(Array.isArray(p) ? p : []), round].slice(-120))
   toast(`已记录第 ${(hist.get() || []).length} 局`)
 }
 
 function drawStats() {
-  const rounds = (hist.get() || []).slice()
+  // 展开紧凑格式
+  const rounds = (hist.get() || []).map((r) => ({ ...r, p: r.p.map((x) => (Array.isArray(x) ? { n: x[0], h: x[1], t: x[2], r: HERO_BY_ID[x[1]]?.role } : x)) }))
   const body = $('statsBody')
   if (!rounds.length) { body.innerHTML = '<div class="stats"><p class="empty">还没有记录。每局开打前点“✅ 记录本局”，这里就会统计。</p></div>'; return }
   const fmt = (t) => new Date(t).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
