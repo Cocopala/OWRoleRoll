@@ -532,7 +532,7 @@ function tickSpins() {
   else for (const i of rolling) { const el = document.getElementById(`seat-${i}`); if (el) el.outerHTML = slotHtml(i, mode(), onlineCids()) }
 }
 // 落定特效：光圈 + 爆开的碎片
-const BURST = `<div class="burst">${Array.from({ length: 16 }, (_, k) => `<i style="--a:${k * 22.5}deg;--d:${60 + (k % 3) * 22}px"></i>`).join('')}<b></b><b></b></div>`
+const RIPPLE = '<div class="ripple"><i></i><i></i><i></i></div>'
 
 // 头像（暴雪官方 CDN），加载失败时显示首字
 const img = (h, cls = '') => h.img ? `<span class="ph ${cls}"><img src="${h.img}" alt=""${cls ? '' : ' loading="lazy"'} referrerpolicy="no-referrer" onerror="this.remove()"><em>${esc(h.cn.slice(0, 1))}</em></span>` : `<span class="ph ${cls}"><em>${esc(h.cn.slice(0, 1))}</em></span>`
@@ -553,7 +553,7 @@ function slotHtml(i, m, online) {
     : `<button class="btn ghost small" data-act="kick" data-i="${i}"><span>${kickArm === i ? '确认踢出？' : '踢出'}</span></button>`
   const flash = !spin && spins[i]?.landed
   // 名字放在框外正下方
-  return `<div class="seat" id="seat-${i}"><div class="slot taken${me ? ' me' : ''}${spin ? ' spinning' : ''}${flash ? ' flash' : ''}">${flash ? BURST : ''}${pick}${roles}<div class="acts">${acts}</div></div><div class="seatname${me ? ' me' : ''}"><span class="dot${online.has(s.cid) ? ' on' : ''}"></span><span>${esc(s.name)}${me ? '（我）' : ''}</span></div></div>`
+  return `<div class="seat" id="seat-${i}">${flash ? RIPPLE : ''}<div class="slot taken${me ? ' me' : ''}${spin ? ' spinning' : ''}${flash ? ' flash' : ''}">${pick}${roles}<div class="acts">${acts}</div></div><div class="seatname${me ? ' me' : ''}"><span class="dot${online.has(s.cid) ? ' on' : ''}"></span><span>${esc(s.name)}${me ? '（我）' : ''}</span></div></div>`
 }
 
 let toastT
