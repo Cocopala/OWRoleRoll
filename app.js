@@ -421,11 +421,12 @@ function draw() {
   $('statsBtn').firstElementChild.textContent = `📊 统计${tonight ? `（今晚 ${tonight} 局）` : ''}`
 
   for (const b of $('modes').children) { b.classList.toggle('on', b.dataset.mode === c.mode); b.classList.toggle('locked', !isHost()) }
+  // 同一个位置一个按钮：认领 ⇄ 释放；别人是房主时显示房主名
   $('hostbox').innerHTML = c.host
     ? isHost()
-      ? `<span class="hosttag me">👑 我是房主</span><button class="btn ghost small" data-act="releaseHost"><span>释放房主</span></button>`
-      : `<span class="hosttag">👑 房主：${esc(c.host.name)}</span>`
-    : spectator ? '<span class="hosttag none">👑 暂无房主</span>' : '<button class="btn primary small" data-act="claimHost"><span>👑 认领房主</span></button>'
+      ? '<button class="btn hostbtn on" data-act="releaseHost" title="点击释放房主"><span>👑 释放房主</span></button>'
+      : `<button class="btn hostbtn" disabled title="只有房主自己能释放"><span>👑 ${esc(c.host.name)}</span></button>`
+    : `<button class="btn primary hostbtn" data-act="claimHost"${spectator ? ' disabled' : ''}><span>👑 认领房主</span></button>`
   for (const b of $('banCount').children) b.classList.toggle('on', +b.dataset.n === c.banCount)
   $('actions').hidden = spectator
   $('voteBtn').firstElementChild.textContent = voting ? '🗳 结束投票' : '🗳 禁选投票'
@@ -514,20 +515,31 @@ function spinFrame(i) {
   const f = Math.floor(SPIN_STEPS * (1 - Math.pow(1 - p, 3))) // 先快后慢
   return sp.pool[f % sp.pool.length]
 }
+const FLASH_MS = 1600
 function tickSpins() {
   const now = Date.now()
-  let ended = false
-  for (const i of Object.keys(spins)) if (now - spins[i].start >= SPIN_MS) { spins[i].done = (spins[i].done || 0) + 1; if (spins[i].done > 1) delete spins[i]; ended = true }
+  let landed = false
+  const rolling = []
+  for (const i of Object.keys(spins)) {
+    const el = now - spins[i].start
+    if (el < SPIN_MS) rolling.push(+i)
+    else if (!spins[i].landed) { spins[i].landed = true; landed = true }
+    else if (el > SPIN_MS + FLASH_MS) { delete spins[i]; landed = true }
+  }
   if (!Object.keys(spins).length) { clearInterval(spinTick); spinTick = 0 }
-  if (ended) render(); else drawTeams()
+  if (landed) render()
+  // 只重画还在滚的位置，不打断刚落定的特效
+  else for (const i of rolling) { const el = document.getElementById(`seat-${i}`); if (el) el.outerHTML = slotHtml(i, mode(), onlineCids()) }
 }
+// 落定特效：光圈 + 爆开的碎片
+const BURST = `<div class="burst">${Array.from({ length: 16 }, (_, k) => `<i style="--a:${k * 22.5}deg;--d:${60 + (k % 3) * 22}px"></i>`).join('')}<b></b><b></b></div>`
 
 // 头像（暴雪官方 CDN），加载失败时显示首字
 const img = (h, cls = '') => h.img ? `<span class="ph ${cls}"><img src="${h.img}" alt=""${cls ? '' : ' loading="lazy"'} referrerpolicy="no-referrer" onerror="this.remove()"><em>${esc(h.cn.slice(0, 1))}</em></span>` : `<span class="ph ${cls}"><em>${esc(h.cn.slice(0, 1))}</em></span>`
 
 function slotHtml(i, m, online) {
   const s = slot(i)
-  if (!s.cid) { return `<div class="seat"><div class="slot"><div class="pickrow"><div class="ph big">+</div></div><div class="pick none">空位</div><div class="acts">${spectator ? '' : `<button class="btn primary small" data-act="claim" data-i="${i}"><span>认领</span></button>`}</div></div><div class="seatname"></div></div>` }
+  if (!s.cid) { return `<div class="seat" id="seat-${i}"><div class="slot"><div class="pickrow"><div class="ph big">+</div></div><div class="pick none">空位</div><div class="acts">${spectator ? '' : `<button class="btn primary small" data-act="claim" data-i="${i}"><span>认领</span></button>`}</div></div><div class="seatname"></div></div>` }
   const me = s.cid === cid && !spectator
   const spin = spinning(i)
   const h = spin ? spinFrame(i) : s.hero && HERO_BY_ID[s.hero]
@@ -539,9 +551,9 @@ function slotHtml(i, m, online) {
   const acts = spectator ? '' : me
     ? `<button class="btn primary small" data-act="roll" data-i="${i}"><span>🎲 随机</span></button><button class="btn ghost small" data-act="leave" data-i="${i}"><span>离开</span></button>`
     : `<button class="btn ghost small" data-act="kick" data-i="${i}"><span>${kickArm === i ? '确认踢出？' : '踢出'}</span></button>`
-  const flash = !spin && spins[i] && spins[i].done === 1
+  const flash = !spin && spins[i]?.landed
   // 名字放在框外正下方
-  return `<div class="seat"><div class="slot taken${me ? ' me' : ''}${spin ? ' spinning' : ''}${flash ? ' flash' : ''}">${pick}${roles}<div class="acts">${acts}</div></div><div class="seatname${me ? ' me' : ''}"><span class="dot${online.has(s.cid) ? ' on' : ''}"></span><span>${esc(s.name)}${me ? '（我）' : ''}</span></div></div>`
+  return `<div class="seat" id="seat-${i}"><div class="slot taken${me ? ' me' : ''}${spin ? ' spinning' : ''}${flash ? ' flash' : ''}">${flash ? BURST : ''}${pick}${roles}<div class="acts">${acts}</div></div><div class="seatname${me ? ' me' : ''}"><span class="dot${online.has(s.cid) ? ' on' : ''}"></span><span>${esc(s.name)}${me ? '（我）' : ''}</span></div></div>`
 }
 
 let toastT
