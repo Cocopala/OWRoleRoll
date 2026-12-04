@@ -1,7 +1,7 @@
-// 英雄名单与头像（2026 第 5 赛季，共 54 名）
+// 英雄名单与头像（2026 第 5 赛季，共 55 名）
 // 数据来自群友 CAPABARA 的 RollW（https://github.com/Ayay6/RollW），其数据源为 OverFast API，同步于 2026-12-03。
 // 头像直接引用暴雪官方 CDN，不做转存。2026 新英雄中文名由 Sean 按国服叫法校对。
-// 新英雄上线：加一行 [英文名, 中文名, 职责, 头像文件名]。
+// 新英雄上线：加一行 [英文名, 中文名, 职责, 头像文件名]；CDN 没有时可放本地 /img/xxx.webp。
 export const ROLES = {
   tank: { cn: '重装', en: 'Tank' },
   damage: { cn: '输出', en: 'Damage' },
@@ -46,6 +46,7 @@ const LIST = [
   ['Torbjörn', '托比昂', 'damage', 'ce17118cedc29b0d2ac1e059666bed36b9531c85079b0b894bb402d12c917ba9.png'],
   ['Tracer', '猎空', 'damage', '4504f6f15cb3feaa92ecd38e01dcf751cb5abdac2e0bb52d0555727e53277502.png'],
   ['Vendetta', '斩仇', 'damage', 'cf8ffb52b6f315546d5e94e9d6defad5a2c570798776956de23f47536f9529da.png'],
+  ['Hudson', '哈德逊', 'damage', '/img/hudson.webp'], // 2026-12-04 新英雄，头像由 Sean 提供（暴雪 CDN 暂无），大招台词待公布
   ['Venture', '探奇', 'damage', 'dcab9123f5f55df22e54d4e797de43c71b917e0149dd059a7fd6136f48464cd0.png'],
   ['Widowmaker', '黑百合', 'damage', '6e4702b45f196aaf51555cf57327322721f45458b17f5f0643ed008a88378259.png'],
   ['Ana', '安娜', 'support', '985b06beae46b7ba3ca87d1512d0fc62ca7f206ceca58ef16fc44d43a1cc84ed.png'],
@@ -66,7 +67,7 @@ const LIST = [
   ['Zenyatta', '禅雅塔', 'support', '7d1546b1541a8afc39353f9337a408d6275a141b0432b7e560ef61579996b0fc.png'],
 ]
 
-export const HEROES = LIST.map(([en, cn, role, img]) => ({ id: en, en, cn: cn || en, role, img: img ? CDN + img : '' }))
+export const HEROES = LIST.map(([en, cn, role, img]) => ({ id: en, en, cn: cn || en, role, img: img ? (img.startsWith('/') ? img : CDN + img) : '' }))
 export const HERO_BY_ID = Object.fromEntries(HEROES.map((h) => [h.id, h]))
 
 // 大招台词（落定后气泡显示）。按 Sean 2026-12-04 给的表格取“友方听到”的版本，部分由 Sean 改写；括号里的说明不显示。
