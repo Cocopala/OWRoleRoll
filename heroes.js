@@ -74,7 +74,7 @@ export const ULT = {
   // 重装
   'D.Va': '正在启动自毁程序！', Zarya: '随意开火！', Reinhardt: '为了十字军！', Roadhog: '(哇哈哈哈..狂笑中...)',
   Winston: 'RUA!', Orisa: '面对你的命运！', Doomfist: '毁天灭地!', 'Wrecking Ball': '地雷, 已部署.',
-  Sigma: '那是什么旋律？', 'Junker Queen': '清算时间到!', Ramattra: '把他们撕成碎片！', Mauga: 'SSVGG!',
+  Sigma: '这是, 什么旋律?!', 'Junker Queen': '清算时间到!', Ramattra: '把他们撕成碎片！', Mauga: 'SSVGG!',
   Hazard: '拆个粉碎!', Domina: '遵从我的设计！', 'D.Mon': '游戏结束！',
   // 输出
   Hanzo: '让巨龙吞噬你！', Bastion: '!#%##&$*!@', Pharah: '火箭弹幕来袭！', Widowmaker: '没人能逃出我的眼睛。',
