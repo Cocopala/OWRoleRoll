@@ -70,7 +70,6 @@ export const HEROES = LIST.map(([en, cn, role, img]) => ({ id: en, en, cn: cn ||
 export const HERO_BY_ID = Object.fromEntries(HEROES.map((h) => [h.id, h]))
 
 // 大招台词（落定后气泡显示）。按 Sean 2026-12-04 给的表格取“友方听到”的版本，部分由 Sean 改写；括号里的说明不显示。
-// 没有文字台词的英雄（飞天猫：猫叫）不弹气泡。
 export const ULT = {
   // 重装
   'D.Va': '正在启动自毁程序！', Zarya: '随意开火！', Reinhardt: '为了十字军！', Roadhog: '(哇哈哈哈..狂笑中...)',
@@ -86,7 +85,7 @@ export const ULT = {
   Emre: '搜索，歼灭。', Sierra: '部署R.O.T.H.无人机!', Shion: '看清我现在的模样！',
   // 支援
   'Lúcio': '哦，在这停顿！', Mercy: '英雄不朽！', Zenyatta: '感受宁静！', Ana: '纳米激素已注入！',
-  Sombra: '电磁脉冲启动！', Moira: '屈服于我!', Brigitte: 'Alla till mig!', Baptiste: '火力全开！',
+  Sombra: '电磁脉冲启动！', Moira: '屈服于我!', Brigitte: 'Alla till mig!', 'Jetpack Cat': '喵喵喵——!', Baptiste: '火力全开！',
   Kiriko: '灵狐, 为你引路!', Lifeweaver: '生命守护生命！', Illari: '直面旭日！', Juno: '欢迎进入轨道!',
   Wuyang: '力挽狂澜!', Mizuki: '结界庇护我们！', Doctrine: '拥抱你的救赎！',
 }
