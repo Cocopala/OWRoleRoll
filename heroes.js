@@ -69,15 +69,24 @@ const LIST = [
 export const HEROES = LIST.map(([en, cn, role, img]) => ({ id: en, en, cn: cn || en, role, img: img ? CDN + img : '' }))
 export const HERO_BY_ID = Object.fromEntries(HEROES.map((h) => [h.id, h]))
 
-// 大招台词（落定后气泡显示）。取玩家最熟悉的那句（多为敌方听到的版本），来源：逗游网《守望先锋敌我英雄大招语音汇总》(2021)。
-// 2021 年之后的新英雄还没有可靠来源，暂不显示气泡；Sean 确认后在这里补一行即可。
+// 大招台词（落定后气泡显示）。按 Sean 2026-12-04 给的表格取“友方听到”的版本，部分由 Sean 改写；括号里的说明不显示。
+// 没有文字台词的英雄（飞天猫：猫叫）不弹气泡。
 export const ULT = {
-  'D.Va': '这太IMBA了！', Hanzo: '竜が我が敵を喰らう！', 'Lúcio': '尝尝我们的厉害！', Echo: '适应性回路已启动……',
-  Bastion: '嘀嘀嘟嘟——！', 'Soldier: 76': '我看到你们了！', Mercy: '英雄不朽！', Orisa: '放弃抵抗！',
-  Ana: '释放你的怒火吧！', Baptiste: 'Vide bal sou yo！', Brigitte: 'Alla till mig！', 'Torbjörn': '熔火核心！',
-  Doomfist: '毁天灭地！', Zarya: 'Огонь по готовности！', Reaper: '死吧死吧死吧！', Pharah: '天降正义！',
-  Winston: '吼——！', Genji: '竜神の剣を喰らえ！', Junkrat: 'Fire in the hole！', Tracer: '炸弹来咯！',
-  'Wrecking Ball': '制止进入！', Zenyatta: '遁入智瞳。', Symmetra: '现实由我的意志来掌控。', Mei: '冻住，不许走！',
-  Ashe: '鲍勃，别傻愣着！', Moira: '屈服于我！', Reinhardt: '吃我一锤！', Sigma: '宇宙在向我歌唱。',
-  Roadhog: '嘿嘿嘿嘿……', Cassidy: '午时已到。', Sombra: 'Apagando las luces！', Widowmaker: '没人可以躲过我的眼睛。',
+  // 重装
+  'D.Va': '正在启动自毁程序！', Zarya: '随意开火！', Reinhardt: '为了十字军！', Roadhog: '(哇哈哈哈..狂笑中...)',
+  Winston: 'RUA!', Orisa: '面对你的命运！', Doomfist: '毁天灭地!', 'Wrecking Ball': '地雷, 已部署.',
+  Sigma: '那是什么旋律？', 'Junker Queen': '清算时间到!', Ramattra: '把他们撕成碎片！', Mauga: 'SSVGG!',
+  Hazard: '拆个粉碎!', Domina: '遵从我的设计！', 'D.Mon': '游戏结束！',
+  // 输出
+  Hanzo: '让巨龙吞噬你！', Bastion: '!#%##&$*!@', Pharah: '火箭弹幕来袭！', Widowmaker: '没人能逃出我的眼睛。',
+  Cassidy: '都站好了！', Junkrat: '女士们，先生们，炸弹轮胎滚起来啦！', Tracer: '接着!', Mei: '雪球，冻住他们！',
+  'Soldier: 76': '战术目镜启动！', Reaper: '正在肃清敌人！', 'Torbjörn': '熔火核心!!!', Genji: '人龙合一！',
+  Symmetra: '现实由我掌控！', Ashe: '鲍勃! 别傻愣着!', Echo: '正在复制……', Sojourn: '到此为止了!',
+  Venture: '轰轰钻机, 隆隆震地!', Freja: '努王嘎达!', Vendetta: '惩戒! 降临!!', Anran: '火羽焚天!',
+  Emre: '搜索，歼灭。', Sierra: '部署R.O.T.H.无人机!', Shion: '看清我现在的模样！',
+  // 支援
+  'Lúcio': '哦，在这停顿！', Mercy: '英雄不朽！', Zenyatta: '感受宁静！', Ana: '纳米激素已注入！',
+  Sombra: '电磁脉冲启动！', Moira: '屈服于我!', Brigitte: 'Alla till mig!', Baptiste: '火力全开！',
+  Kiriko: '灵狐, 为你引路!', Lifeweaver: '生命守护生命！', Illari: '直面旭日！', Juno: '欢迎进入轨道!',
+  Wuyang: '力挽狂澜!', Mizuki: '结界庇护我们！', Doctrine: '拥抱你的救赎！',
 }
