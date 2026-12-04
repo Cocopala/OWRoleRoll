@@ -43,7 +43,7 @@ let roomCode = ''
 let room, cfgState, slotStates, presence, votes, hist, rrState
 let kickArm = null, delArm = false, statsNight = ''
 // 版本号：每次上线改一下，左下角淡淡显示，方便看出谁还在用旧版
-const VERSION = 'v1.1.5'
+const VERSION = 'v1.1.6'
 const joinedAt = Date.now() // 本次进房时间，用来判断同名时谁先来
 
 /* ---------- 首页 ---------- */
@@ -78,6 +78,7 @@ function showJoin() {
 
 function enter() {
   $('top').hidden = false
+  $('recwrap').hidden = false
   $('app').hidden = false
   $('app').classList.toggle('watching', spectator)
   $('meTag').innerHTML = spectator
