@@ -1,6 +1,6 @@
 import { joinRoom as p2pJoin } from './vendor/trystero.js'
 import { localJoin } from './local-sync.js'
-import { ROLES, HEROES, HERO_BY_ID } from './heroes.js'
+import { ROLES, HEROES, HERO_BY_ID, ULT } from './heroes.js'
 
 const APP_ID = 'cocopala/owroleroll'
 const MODES = {
@@ -43,7 +43,7 @@ let roomCode = ''
 let room, cfgState, slotStates, presence, votes, hist, rrState
 let kickArm = null, delArm = false, statsNight = ''
 // 版本号：每次上线改一下，左下角淡淡显示，方便看出谁还在用旧版
-const VERSION = 'v1.0.4'
+const VERSION = 'v1.1.0'
 const joinedAt = Date.now() // 本次进房时间，用来判断同名时谁先来
 
 /* ---------- 首页 ---------- */
@@ -608,7 +608,7 @@ function spinIdx(i) {
 function spinFrame(i) { const sp = spins[i]; return sp.pool[spinIdx(i).f % sp.pool.length] }
 // 最后几下切换慢，用淡入代替硬切
 const spinSoft = (i) => { const { f, total } = spinIdx(i); return f >= total - 2 }
-const FLASH_MS = 1600
+const FLASH_MS = 3900 // 落定特效 + 大招气泡（1.1 秒后弹出，停留约 2.6 秒）
 function tickSpins() {
   const now = Date.now()
   let landed = false
@@ -642,7 +642,7 @@ function slotHtml(i, m, online) {
   const spin = spinning(i)
   const h = spin ? spinFrame(i) : s.hero && HERO_BY_ID[s.hero]
   const flash = !spin && spins[i]?.landed
-  const pick = h ? `<div class="pickrow r-${h.role}${spin && spinSoft(i) ? ' soft' : ''}">${img(h, 'big')}<div class="pick" style="color:var(--c)">${esc(h.cn)}<small>${h.cn !== h.en ? esc(h.en) : '&nbsp;'}</small></div></div>` : `<div class="pickrow"><div class="ph big">?</div><div class="pick none">${me ? '点“🎲 随机”或上方英雄' : '未选英雄'}</div></div>`
+  const pick = h ? `<div class="pickrow r-${h.role}${spin && spinSoft(i) ? ' soft' : ''}">${img(h, 'big')}${flash && ULT[h.id] ? `<div class="ultb"><q>${esc(ULT[h.id])}</q></div>` : ''}<div class="pick" style="color:var(--c)">${esc(h.cn)}<small>${h.cn !== h.en ? esc(h.en) : '&nbsp;'}</small></div></div>` : `<div class="pickrow"><div class="ph big">?</div><div class="pick none">${me ? '点“🎲 随机”或上方英雄' : '未选英雄'}</div></div>`
   const roles = me
     ? `<div class="roles">${opts.map(([rk, r]) => { const full = roleFull(i, rk); return `<button class="${rk ? 'r-' + rk : ''}${(s.role || '') === rk ? ' on' : ''}${full ? ' full' : ''}" data-act="role" data-role="${rk}" data-i="${i}" title="${full ? `${r.cn}已满（${ROLE_CAP[rk]}个），等有人让出` : r.cn}"${full ? ' disabled' : ''}>${roleIcon(rk)}</button>` }).join('')}</div>`
     : s.role ? `<div class="roletag r-${s.role}">${roleIcon(s.role)}${ROLES[s.role].cn}</div>` : `<div class="roletag" style="color:var(--muted)">${m.roleLock ? '职责未定' : `${roleIcon('')}任意`}</div>`

@@ -331,3 +331,15 @@ div.ph.big { display: grid; place-items: center; color: var(--muted); font-weigh
 .ver { position: fixed; left: 12px; bottom: 10px; z-index: 5; font-size: 11px; color: var(--muted); opacity: .45; letter-spacing: .5px; pointer-events: none; font-family: var(--head); }
 /* 职责已满：灰掉不能点 */
 .slot .roles button.full { color: #c9d1dd; border-color: #e3e8ef; background: #f7f9fc; cursor: not-allowed; }
+
+/* 大招台词气泡：落定后从头像上方弹出，尾巴尖落在头像上部（离顶边约 15px） */
+.ultb { position: absolute; left: 50%; top: 6px; z-index: 8; width: max-content; max-width: 220px; padding: 7px 14px; background: #fff; border: 2px solid var(--c, var(--accent)); border-radius: 10px; box-shadow: 0 8px 20px rgba(34,50,77,.2); pointer-events: none; transform-origin: 50% 100%; animation: ultpop 2.7s 1.1s both; }
+.ultb::after { content: ""; position: absolute; left: 50%; top: 100%; width: 12px; height: 12px; background: #fff; border-right: 2px solid var(--c, var(--accent)); border-bottom: 2px solid var(--c, var(--accent)); transform: translate(-50%, -6px) rotate(45deg); }
+.ultb q { quotes: none; display: block; font-family: var(--head); font-weight: 800; font-style: italic; font-size: 19px; line-height: 1.2; color: var(--navy); white-space: normal; text-align: center; }
+@keyframes ultpop {
+  0% { opacity: 0; transform: translate(-50%, calc(-100% + 22px)) scale(.4); }
+  10% { opacity: 1; transform: translate(-50%, calc(-100% - 6px)) scale(1.06); }
+  16% { transform: translate(-50%, -100%) scale(1); }
+  82% { opacity: 1; transform: translate(-50%, calc(-100% - 4px)); }
+  100% { opacity: 0; transform: translate(-50%, calc(-100% - 24px)) scale(.96); }
+}

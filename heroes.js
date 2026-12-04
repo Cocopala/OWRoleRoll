@@ -68,3 +68,16 @@ const LIST = [
 
 export const HEROES = LIST.map(([en, cn, role, img]) => ({ id: en, en, cn: cn || en, role, img: img ? CDN + img : '' }))
 export const HERO_BY_ID = Object.fromEntries(HEROES.map((h) => [h.id, h]))
+
+// 大招台词（落定后气泡显示）。取玩家最熟悉的那句（多为敌方听到的版本），来源：逗游网《守望先锋敌我英雄大招语音汇总》(2021)。
+// 2021 年之后的新英雄还没有可靠来源，暂不显示气泡；Sean 确认后在这里补一行即可。
+export const ULT = {
+  'D.Va': '这太IMBA了！', Hanzo: '竜が我が敵を喰らう！', 'Lúcio': '尝尝我们的厉害！', Echo: '适应性回路已启动……',
+  Bastion: '嘀嘀嘟嘟——！', 'Soldier: 76': '我看到你们了！', Mercy: '英雄不朽！', Orisa: '放弃抵抗！',
+  Ana: '释放你的怒火吧！', Baptiste: 'Vide bal sou yo！', Brigitte: 'Alla till mig！', 'Torbjörn': '熔火核心！',
+  Doomfist: '毁天灭地！', Zarya: 'Огонь по готовности！', Reaper: '死吧死吧死吧！', Pharah: '天降正义！',
+  Winston: '吼——！', Genji: '竜神の剣を喰らえ！', Junkrat: 'Fire in the hole！', Tracer: '炸弹来咯！',
+  'Wrecking Ball': '制止进入！', Zenyatta: '遁入智瞳。', Symmetra: '现实由我的意志来掌控。', Mei: '冻住，不许走！',
+  Ashe: '鲍勃，别傻愣着！', Moira: '屈服于我！', Reinhardt: '吃我一锤！', Sigma: '宇宙在向我歌唱。',
+  Roadhog: '嘿嘿嘿嘿……', Cassidy: '午时已到。', Sombra: 'Apagando las luces！', Widowmaker: '没人可以躲过我的眼睛。',
+}
