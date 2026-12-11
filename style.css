@@ -57,9 +57,14 @@ button { font: inherit; color: inherit; }
 
 /* 首页 */
 /* 首页遮罩：中心约 30% 宽高不透明，向外逐渐透明，下面就是主界面 */
-.join { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; padding: 16px;
-  background: radial-gradient(ellipse 50% 50% at 50% 50%, var(--bg) 0%, var(--bg) 30%, rgba(233,238,245,.55) 62%, rgba(233,238,245,0) 100%);
-  transition: opacity .35s; }
+.join { position: fixed; inset: 0; z-index: 60; isolation: isolate; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; padding: 16px; transition: opacity .35s; }
+/* 遮罩底：和页面背景同一套斜纹+渐变（固定定位，纹理与下面对齐），用径向蒙版从中心向外渐隐 */
+.join::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: auto;
+  background:
+    repeating-linear-gradient(115deg, transparent 0 46px, rgba(255,255,255,.55) 46px 48px),
+    linear-gradient(160deg, #f6f8fc 0%, var(--bg) 45%, var(--bg2) 100%);
+  -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 30%, rgba(0,0,0,.55) 62%, transparent 100%);
+          mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 30%, rgba(0,0,0,.55) 62%, transparent 100%); }
 .join.out { opacity: 0; pointer-events: none; }
 .logo { font-size: 44px; }
 .logo .ring { width: 40px; height: 40px; border-width: 8px; }
