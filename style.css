@@ -270,7 +270,7 @@ div.ph.big { display: grid; place-items: center; color: var(--muted); font-weigh
 @keyframes namein { 0% { opacity: 0; transform: translateY(6px); } 100% { opacity: 1; transform: none; } }
 
 /* 右下角：作者 + 致谢 */
-.corner { position: fixed; right: 14px; bottom: 14px; z-index: 35; display: flex; gap: 10px; align-items: center; }
+.corner { position: fixed; right: 14px; bottom: 14px; z-index: 1000; display: flex; gap: 10px; align-items: center; }
 .author { display: inline-flex; align-items: center; gap: 6px; background: var(--navy); color: #fff; text-decoration: none; padding: 9px 14px; border-radius: 4px; transform: skewX(-8deg); box-shadow: 0 4px 16px rgba(34,50,77,.35), 0 0 0 3px #fff; font-size: 15px; }
 .author svg { width: 18px; height: 18px; }
 .author:hover { background: #31466b; }
