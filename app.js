@@ -43,7 +43,7 @@ let roomCode = ''
 let room, cfgState, slotStates, presence, votes, hist, rrState
 let kickArm = null, delArm = false, statsNight = ''
 // 版本号：每次上线改一下，左下角淡淡显示，方便看出谁还在用旧版
-const VERSION = 'v1.1.7'
+const VERSION = 'v1.1.8'
 const joinedAt = Date.now() // 本次进房时间，用来判断同名时谁先来
 
 /* ---------- 首页 ---------- */
@@ -83,7 +83,7 @@ function enter() {
   $('app').classList.toggle('watching', spectator)
   $('meTag').innerHTML = spectator
     ? '👀 围观中 <button class="btn ghost small" id="iJoin"><span>我要加入</span></button>'
-    : `玩家：${esc(myName)} <button class="btn ghost small" id="iJoin"><span>换名字 / 围观</span></button>`
+    : `<button class="btn ghost small" id="iJoin" title="换名字 / 围观"><span>${esc(myName)}</span></button>`
   // 回到首页：先离开自己的位置，再清掉“自动进入”
   $('iJoin').onclick = () => {
     const mi = mySlotIdx()
@@ -469,7 +469,8 @@ function draw() {
   const c = cfg(), m = mode(), idx = activeIdx(), online = onlineCids(), mi = mySlotIdx()
   const voting = c.phase === 'vote'
   const n = Math.max(online.size, Object.keys(room.getUsers?.() || {}).length)
-  $('net').textContent = n > 1 ? `在线 ${n} 人` : '已连接，等朋友加入…'
+  $('net').textContent = n > 1 ? `在线 ${n} 人` : ''
+  $('net').hidden = n <= 1
   $('net').classList.toggle('ok', n > 1)
   const tonight = (hist.get() || []).filter((r) => nightKey(r.t) === nightKey(Date.now())).length
   $('statsBtn').firstElementChild.textContent = `📊 统计${tonight ? `（今晚 ${tonight} 局）` : ''}`
