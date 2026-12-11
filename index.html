@@ -13,16 +13,13 @@
 </head>
 <body>
 
-<main id="join" class="join" hidden>
+<div id="join" class="join" hidden>
   <div class="logo"><span class="ring"></span><b>OW</b> ROLE ROLL</div>
   <div class="joincard">
-    <input id="nameIn" maxlength="20" placeholder="输入游戏 ID 或昵称" autocomplete="off" aria-label="游戏 ID 或昵称">
-    <div class="joinbtns">
-      <button class="btn primary big" id="joinBtn"><span>进入</span></button>
-      <button class="btn big" id="watchBtn"><span>围观</span></button>
-    </div>
+    <input id="nameIn" maxlength="30" placeholder="输入游戏 ID 或昵称" autocomplete="off" aria-label="游戏 ID 或昵称">
+    <button class="btn primary big" id="joinBtn"><span>进入</span></button>
   </div>
-</main>
+</div>
 
 <header class="top" id="top" hidden>
   <div class="brand"><span class="ring"></span><b>OW</b> ROLE ROLL</div>
@@ -33,6 +30,11 @@
     <button class="btn ghost small" id="statsBtn"><span>📊 统计</span></button>
   </div>
 </header>
+<div class="namepop" id="namePop" hidden>
+  <input id="nameEdit" maxlength="30" placeholder="游戏 ID 或昵称" autocomplete="off" aria-label="修改名字">
+  <button class="btn primary small" id="nameSave"><span>保存</span></button>
+  <small>最多 15 个英文字符或 8 个中文字</small>
+</div>
 
 <main id="app" hidden>
   <section class="bar">

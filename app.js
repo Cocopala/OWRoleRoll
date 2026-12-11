@@ -37,60 +37,97 @@ let myName = store.get('ow.name') || ''
 // 房主凭证存在本机，关掉网页再打开仍是房主
 let hostKey = store.get('ow.hostKey')
 if (!hostKey) { hostKey = rid() + rid(); store.set('ow.hostKey', hostKey) }
-let spectator = false
+const spectator = false // 围观功能已删（2026-12-11），保留常量免得改动所有判断
 let roomCode = ''
 
 let room, cfgState, slotStates, presence, votes, hist, rrState
 let kickArm = null, delArm = false, statsNight = ''
 // 版本号：每次上线改一下，左下角淡淡显示，方便看出谁还在用旧版
-const VERSION = 'v1.1.8'
+const VERSION = 'v1.1.9'
 const joinedAt = Date.now() // 本次进房时间，用来判断同名时谁先来
 
 /* ---------- 首页 ---------- */
 function cleanCode(s) { return (s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12) }
 
-function showJoin() {
-  // 记住上次的名字和身份，刷新或重新打开直接进入
-  const last = store.get('ow.last')
-  if (last === 'watch' || (last === 'play' && myName)) {
-    spectator = last === 'watch'
-    roomCode = cleanCode(params.get('r')) || DEFAULT_ROOM
-    enter()
-    return
+// 名字长度：最多 15 个英文字符或 8 个中文字符（中文/全角按 15/8 个宽度算）
+function fitName(s) {
+  let w = 0, out = ''
+  for (const ch of String(s || '')) {
+    w += /[\u0000-\u024f]/.test(ch) ? 1 : 15 / 8
+    if (w > 15 + 1e-9) break
+    out += ch
   }
+  return out
+}
+const limitInput = (el) => { el.oninput = () => { const v = fitName(el.value); if (v !== el.value) el.value = v } }
+
+// 首页 = 盖在主界面上的遮罩：主界面一开始就加载好，输入名字后遮罩淡出，不再跳转
+function showJoin() {
+  roomCode = cleanCode(params.get('r')) || DEFAULT_ROOM
+  myName = fitName(myName)
+  enter()
+  if (store.get('ow.last') === 'play' && myName) return
   $('nameIn').value = myName
+  limitInput($('nameIn'))
   $('join').hidden = false
   $('nameIn').focus()
-  const go = (watch) => {
-    const name = $('nameIn').value.trim()
-    if (!watch && !name) { toast('先输入游戏 ID 或昵称'); $('nameIn').focus(); return }
-    spectator = watch
-    if (!watch) { myName = name; store.set('ow.name', name) }
-    store.set('ow.last', watch ? 'watch' : 'play')
-    roomCode = cleanCode(params.get('r')) || DEFAULT_ROOM
-    $('join').hidden = true
-    enter()
+  const go = () => {
+    const name = fitName($('nameIn').value.trim())
+    if (!name) { toast('先输入游戏 ID 或昵称'); $('nameIn').focus(); return }
+    if (!setName(name)) return
+    store.set('ow.last', 'play')
+    $('join').classList.add('out')
+    setTimeout(() => { $('join').hidden = true }, 350)
   }
-  $('joinBtn').onclick = () => go(false)
-  $('watchBtn').onclick = () => go(true)
-  $('nameIn').onkeydown = (e) => { if (e.key === 'Enter') go(false) }
+  $('joinBtn').onclick = go
+  $('nameIn').onkeydown = (e) => { if (e.key === 'Enter') go() }
 }
+
+// 改名：原地生效，同步到在线名单和自己的位置
+function setName(name) {
+  name = fitName(name.trim())
+  if (!name) return false
+  const clash = onlinePeople().some((v) => v.cid !== cid && normName(v.name) === normName(name)) ||
+    activeIdx().some((j) => slot(j).cid && slot(j).cid !== cid && normName(slot(j).name) === normName(name))
+  if (clash) { toast('这个名字已经有人在用了，换一个'); return false }
+  myName = name
+  store.set('ow.name', name)
+  presence.set({ cid, name, since: joinedAt })
+  slotStates.forEach((s) => { const v = s.get(); if (v.cid === cid && v.name !== name) s.set((p) => (p.cid === cid ? { ...p, name } : p)) })
+  drawMe()
+  render()
+  return true
+}
+
+function drawMe() {
+  $('meTag').innerHTML = `<button class="btn ghost small" id="iJoin" title="点击修改名字"><span>${esc(myName || '未命名')}</span></button>`
+  $('iJoin').onclick = editName
+}
+
+function editName() {
+  const pop = $('namePop')
+  if (!pop.hidden) { pop.hidden = true; return }
+  const r = $('iJoin').getBoundingClientRect()
+  pop.style.top = `${r.bottom + 8}px`
+  pop.style.right = `${Math.max(12, innerWidth - r.right)}px`
+  const inp = $('nameEdit')
+  inp.value = myName
+  limitInput(inp)
+  pop.hidden = false
+  inp.focus(); inp.select()
+  const save = () => { if (setName(inp.value)) pop.hidden = true }
+  $('nameSave').onclick = save
+  inp.onkeydown = (e) => { if (e.key === 'Enter') save(); if (e.key === 'Escape') pop.hidden = true }
+}
+document.addEventListener('pointerdown', (e) => {
+  const pop = $('namePop')
+  if (pop && !pop.hidden && !pop.contains(e.target) && !e.target.closest('#iJoin')) pop.hidden = true
+})
 
 function enter() {
   $('top').hidden = false
   $('recwrap').hidden = false
   $('app').hidden = false
-  $('app').classList.toggle('watching', spectator)
-  $('meTag').innerHTML = spectator
-    ? '👀 围观中 <button class="btn ghost small" id="iJoin"><span>我要加入</span></button>'
-    : `<button class="btn ghost small" id="iJoin" title="换名字 / 围观"><span>${esc(myName)}</span></button>`
-  // 回到首页：先离开自己的位置，再清掉“自动进入”
-  $('iJoin').onclick = () => {
-    const mi = mySlotIdx()
-    if (mi !== undefined) slotStates[mi].set((p) => (p.cid === cid ? {} : p))
-    store.set('ow.last', '')
-    setTimeout(() => location.reload(), 300)
-  }
   $('copylink').onclick = async () => {
     const url = `${location.origin}${location.pathname}${roomCode === DEFAULT_ROOM ? '' : `?r=${roomCode}`}`
     try { await navigator.clipboard.writeText(url); toast('链接已复制，发给朋友') } catch { prompt('复制这个链接', url) }
@@ -99,8 +136,8 @@ function enter() {
   room = joinRoom({ appId: APP_ID, identity: 'none' }, `room-${roomCode}`)
   cfgState = room.makeState('cfg', DEFAULT_CFG)
   slotStates = Array.from({ length: SLOT_COUNT }, (_, i) => room.makeState(`slot${i}`, {}))
-  presence = room.makeUserState('who', { cid, name: myName, spec: spectator, since: joinedAt })
-  presence.set({ cid, name: spectator ? '围观' : myName, spec: spectator, since: joinedAt })
+  presence = room.makeUserState('who', { cid, name: myName, since: joinedAt })
+  presence.set({ cid, name: myName, since: joinedAt })
   votes = room.makeUserState('vote', { id: '', heroes: [] })
   rrState = room.makeState('rr', {}) // 每人本局的重 roll 次数，按人（cid）记，换位置也带着走
   hist = room.makeState('hist', [], { maxBytes: 65536 }) // Trystero 上限 64KB，约 120 局
@@ -121,6 +158,7 @@ function enter() {
   if (!spectator) slotStates.forEach((s) => { const v = s.get(); if (v.cid === cid && v.name !== myName) s.set((p) => (p.cid === cid ? { ...p, name: myName } : p)) })
 
   bindBar()
+  drawMe()
   render()
 }
 
@@ -347,7 +385,7 @@ function drawStats() {
 
 /* ---------- 位置操作 ---------- */
 function claim(i) {
-  if (nameTaken()) { toast(`“${myName}”已经有人在用了，点上方“换名字 / 围观”换一个`); return }
+  if (nameTaken()) { toast(`“${myName}”已经有人在用了，点右上角自己的名字改一个`); return }
   const cur = mySlotIdx()
   slotStates[i].set((p) => (p.cid && p.cid !== cid ? p : { cid, name: myName }))
   if (cur !== undefined && cur !== i) slotStates[cur].set((p) => (p.cid === cid ? {} : p))
@@ -500,7 +538,7 @@ function draw() {
     bannerHtml = `🚫 Ban 投票中：每人点 ${c.banCount} 个想 Ban 的英雄（${spectator ? '围观不能投票' : `你已投 ${mine.length}/${c.banCount}`}），已有 ${voters} 人投票。${spectator ? '' : '<button class="btn primary small" data-act="endVote"><span>结束投票</span></button><button class="btn ghost small" data-act="cancelVote"><span>取消</span></button>'}`
   } else if (c.bans.length) {
     bannerHtml = `🚫 本局 Ban 掉：${c.bans.map((b) => esc(HERO_BY_ID[b]?.cn || b)).join('、')}　随机会自动跳过。${spectator ? '' : '<button class="btn ghost small" data-act="clearBans"><span>解除 Ban</span></button>'}`
-  } else if (nameTaken()) bannerHtml = `⚠️ “${esc(myName)}”已经有人在用了，不能重复使用。点右上角“换名字 / 围观”换一个名字。`
+  } else if (nameTaken()) bannerHtml = `⚠️ “${esc(myName)}”已经有人在用了，不能重复使用。点右上角自己的名字改一个。`
   else if (!spectator && mi === undefined) bannerHtml = '点任意空位上的“认领”占一个位置。'
   else if (!spectator && m.roleLock && !slot(mi).role) bannerHtml = '进游戏确定职责后，在你的位置上点职责，再点“🎲 随机”。'
   banner.hidden = !bannerHtml
@@ -530,9 +568,8 @@ function draw() {
 
   const seated = new Set(idx.map((i) => slot(i).cid).filter(Boolean))
   const people = onlinePeople().filter((v) => !seated.has(v.cid))
-  const idle = people.filter((v) => !v.spec).map((v) => esc(v.name))
-  const watchers = people.filter((v) => v.spec).length
-  $('lobby').innerHTML = [idle.length ? `未入座：${idle.join('、')}` : '', watchers ? `👀 围观 ${watchers} 人` : ''].filter(Boolean).join('　')
+  const idle = people.filter((v) => v.name && !v.spec).map((v) => esc(v.name))
+  $('lobby').innerHTML = idle.length ? `未入座：${idle.join('、')}` : ''
 }
 
 // 只替换内容真的变了的位置：节点一旦被移出再放回，CSS 动画就会重播，

@@ -56,11 +56,14 @@ button { font: inherit; color: inherit; }
 .brand b, .logo b { color: var(--accent); }
 
 /* 首页 */
-.join { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; padding: 16px; }
+/* 首页遮罩：中心约 30% 宽高不透明，向外逐渐透明，下面就是主界面 */
+.join { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; padding: 16px;
+  background: radial-gradient(ellipse 50% 50% at 50% 50%, var(--bg) 0%, var(--bg) 30%, rgba(233,238,245,.55) 62%, rgba(233,238,245,0) 100%);
+  transition: opacity .35s; }
+.join.out { opacity: 0; pointer-events: none; }
 .logo { font-size: 44px; }
 .logo .ring { width: 40px; height: 40px; border-width: 8px; }
 .joincard { display: flex; flex-direction: column; gap: 14px; align-items: stretch; width: min(420px, 100%); }
-.joinbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .joincard input {
   width: 100%; padding: 13px 16px; font-size: 18px; text-align: center; color: var(--text);
   border: 2px solid var(--line); background: #fff; border-radius: 4px; outline: none;
@@ -344,3 +347,11 @@ div.ph.big { display: grid; place-items: center; color: var(--muted); font-weigh
   82% { opacity: 1; transform: translate(-50%, calc(-100% - 4px)); }
   100% { opacity: 0; transform: translate(-50%, calc(-100% - 24px)) scale(.96); }
 }
+
+/* 原地改名 */
+.namepop { position: fixed; z-index: 55; display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; width: min(380px, calc(100vw - 24px)); padding: 12px; background: #fff; border: 2px solid var(--accent); border-radius: 6px; box-shadow: 0 10px 28px rgba(34,50,77,.2); }
+.namepop[hidden] { display: none; }
+.namepop input { width: 100%; padding: 9px 12px; font-size: 16px; border: 2px solid var(--line); border-radius: 4px; outline: none; color: var(--text); }
+.namepop input:focus { border-color: var(--accent); }
+.namepop small { grid-column: 1 / -1; color: var(--muted); font-size: 11px; }
+.lobby { text-align: center; }
