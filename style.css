@@ -248,8 +248,13 @@ div.ph.big { display: grid; place-items: center; color: var(--muted); font-weigh
 /* 落定特效：头像先缓慢放大 → 快速缩回（残影）→ 闪电，卡片轻震 */
 .slot { position: relative; }
 .slot .pickrow { position: relative; }
-.slot.flash { animation: jolt .45s .62s both; z-index: 3; }
-@keyframes jolt { 0% { transform: none; box-shadow: 0 0 0 3px #59c8ffaa, 0 0 26px 6px #9fdcff; } 15% { transform: translate(-4px, 2px) rotate(-.8deg); } 30% { transform: translate(4px, 1px) rotate(.7deg); } 50% { transform: translateX(-2px); } 75% { transform: translateX(1px); } 100% { transform: none; box-shadow: 0 0 0 3px #f99e1a33; } }
+/* 落定：卡片只发光，震动只作用在头像+名字那一块，下面的职责/按钮不动 */
+.slot.flash { animation: joltglow .45s .62s both; z-index: 3; }
+.slot.flash .pickrow { animation: jolt .45s .62s both; }
+@keyframes joltglow { 0% { box-shadow: 0 0 0 3px #59c8ffaa, 0 0 26px 6px #9fdcff; } 100% { } }
+/* 随机/重roll 按钮固定宽度，文字从“随机”变“重roll 1/2”时旁边的“离开”不挪位置 */
+.slot .acts [data-act=roll] { min-width: 88px; justify-content: center; font-variant-numeric: tabular-nums; }
+@keyframes jolt { 0% { transform: none; } 15% { transform: translate(-4px, 2px) rotate(-.8deg); } 30% { transform: translate(4px, 1px) rotate(.7deg); } 50% { transform: translateX(-2px); } 75% { transform: translateX(1px); } 100% { transform: none; box-shadow: 0 0 0 3px #f99e1a33; } }
 .slot.flash .pickrow > .ph.big { z-index: 5; animation: grow .8s both; }
 @keyframes grow {
   0% { transform: scale(.94); opacity: .2; filter: brightness(1); animation-timing-function: cubic-bezier(.3,0,.6,1); }
